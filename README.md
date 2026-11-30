@@ -72,6 +72,52 @@ Income tax (IRPF), simplified: one national scale, no regions or personal allowa
 | 60,000 – 300,000 | 45 % |
 | over 300,000 | 47 % |
 
+## Conventions
+
+**Stack.** Python 3.12+, managed with `uv`; FastAPI; SQLAlchemy with SQLite
+(set through a `DATABASE_URL` environment variable, so we can switch to
+PostgreSQL in Docker later); pytest; Ruff.
+
+**Layout.** One package per module under `src/flexpay/`:
+
+| Module | Package | API route |
+|---|---|---|
+| Employees | `employees` | `/api/employees/` |
+| Benefits catalogue | `catalogue` | `/api/catalogue/` |
+| Benefit plans | `plans` | `/api/plans/` |
+| Benefit spending | `spending` | `/api/spending/` |
+| Payroll | `payroll` | `/api/payroll/` |
+| Savings & budgets report | `savings` | `/api/savings/` |
+
+Each package has `models.py` (the table), `schemas.py` (request and response)
+and `router.py` (the endpoints). `main.py` includes every router. Shared code
+lives in `database.py` and `rules.py` (owner: Raul).
+
+**Money.** `Decimal` in Python; whole cents in the database (an integer column
+named `*_cents`). Never float.
+
+**Dates.** ISO `YYYY-MM-DD`.
+
+**Endpoints.** `POST /api/<module>/` creates an item and `GET /api/<module>/`
+lists items. Both read and write the database.
+
+## Working in one repository
+
+- `main` is protected: nobody pushes to it directly.
+- One short-lived branch per task, named `feature/<module>` or `docs/<topic>`.
+- Small pull requests. Each one needs **one approval from another member**
+  before it is merged.
+- Merge into `main` with a **merge commit**.
+- Bring `main` into your branch often.
+- Only edit your own module's files. Shared files (`database.py`, `rules.py`)
+  go through their owner.
+- Review other people's pull requests within 24 hours.
+
+## How to run the API
+
+To be filled in when the application skeleton is merged.
+
+
 ## Project board
 
 Tasks are GitHub issues on the [Team 8 board](https://github.com/users/SeibaCat/projects/1), one issue per module with each being assigned to its owner.
