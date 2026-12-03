@@ -1,0 +1,11 @@
+employee_id,benefit,date,merchant,amount
+1,meal,2026-03-02,Vips Castellana,11.00
+1,meal,2026-03-03,Rodilla,9.50
+1,transport,2026-03-01,Abono Transporte,54.60
+1,health,2026-03-01,Sanitas,45.00
+2,meal,2026-03-02,Starbucks Serrano,7.80
+2,meal,2026-03-04,Five Guys,14.20
+2,childcare,2026-03-05,Escuela Infantil Arco Iris,320.00
+3,training,2026-03-10,Coursera,49.00
+3,transport,2026-03-01,Abono Transporte,54.60
+3,meal,2026-03-11,Mercado de San Miguel,12.30
