@@ -1,7 +1,18 @@
-"""The table of the Benefit plans module.
+"""The monthly amount an employee allocates to one benefit."""
 
-Main entity: BenefitPlan: employee_id, benefit code, monthly amount.
+from decimal import Decimal
 
-TODO: a class that inherits `flexpay.database.Base`; money in a `Money`
-column named `<name>_cents`. Example: `src/flexpay/spending/models.py`.
-"""
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from flexpay.database import Base, Money
+
+
+class BenefitPlan(Base):
+    __tablename__ = "benefit_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Employees and the catalogue are linked at Milestone 3.
+    employee_id: Mapped[int] = mapped_column(index=True)
+    benefit: Mapped[str] = mapped_column(String(20))
+    monthly_amount: Mapped[Decimal] = mapped_column("monthly_amount_cents", Money)
