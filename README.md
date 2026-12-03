@@ -115,7 +115,56 @@ lists items. Both read and write the database.
 
 ## How to run the API
 
-To be filled in when the application skeleton is merged.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/). From the
+root of the repository:
+
+    uv sync                                   # Python 3.12 and the dependencies
+    uv run fastapi dev src/flexpay/main.py    # the API, restarted on every change
+
+The API runs at <http://127.0.0.1:8000>, and its interactive documentation, where
+you can try every endpoint, at <http://127.0.0.1:8000/docs>. When it starts, it
+creates the tables that don't exist yet in `flexpay.db` (SQLite, not committed).
+
+To change a setting, copy `.env.example` to `.env`, edit it, and start the API
+with `uv run --env-file .env fastapi dev src/flexpay/main.py`.
+
+Before opening a pull request:
+
+    uv run ruff format .    # formats the code
+    uv run ruff check .     # the linter
+    uv run pytest           # the tests
+
+### Layout
+
+    src/flexpay/
+        main.py          the FastAPI application: includes the router of every module
+        config.py        settings from environment variables (Eric)
+        database.py      engine, Base, Money, SessionDep (Raul)
+        rules.py         the shared rules above (Raul, first PR of Milestone 2)
+        employees/  catalogue/  plans/  spending/  payroll/  savings/
+            models.py    the module's table
+            schemas.py   what its API receives and returns
+            router.py    its endpoints, under /api/<module>/
+    tests/
+        conftest.py      fixtures: an empty database in memory, an API client on it
+        test_<module>.py the tests of each module
+
+### Adding your module
+
+Every module already has its package, and `main.py` already includes its router,
+so you only edit the files of your own package and add `tests/test_<module>.py`:
+
+1. `git switch main && git pull && git switch -c feature/<module>`
+2. `models.py`: your main entity, a class that inherits `Base`. Money is a `Money`
+   column named `<name>_cents`:
+   `amount: Mapped[Decimal] = mapped_column("amount_cents", Money)`.
+3. `schemas.py`: `<Entity>In`, what `POST` receives and validates, and
+   `<Entity>Out`, what the API returns, with the `id`.
+4. `router.py`: `POST /` creates a row, `GET /` lists them, both with a
+   `session: SessionDep` parameter.
+5. Run the three commands above, push the branch and open a pull request to `main`.
+
+The Benefit spending module (`src/flexpay/spending/`) is the worked example.
 
 
 ## Project board
