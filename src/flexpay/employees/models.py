@@ -1,7 +1,19 @@
-"""The table of the Employees module.
+"""The table of the Employees module: one row per employee."""
 
-Main entity: Employee (and user): name, department, gross annual salary.
+from decimal import Decimal
 
-TODO: a class that inherits `flexpay.database.Base`; money in a `Money`
-column named `<name>_cents`. Example: `src/flexpay/spending/models.py`.
-"""
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from flexpay.database import Base, Money
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    department: Mapped[str] = mapped_column(String(100), index=True)
+    gross_annual_salary: Mapped[Decimal] = mapped_column(
+        "gross_annual_salary_cents", Money
+    )
