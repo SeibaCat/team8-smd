@@ -45,6 +45,7 @@ def test_filter_by_department(client):
     [
         {"gross_annual_salary": "-1.00"},  # not a salary
         {"gross_annual_salary": "42000.005"},  # a fraction of a cent
+        {"gross_annual_salary": "99999999999999999999"},  # too big to store
         {"name": ""},  # no name
     ],
 )
