@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benefit plans · FlexPay</title>
+  <link rel="stylesheet" href="./plans.css">
+  <script type="module" src="./plans.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h2m-7 3h2"/></symbol>
+    <symbol id="meal" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M18 21V3c-3 2-4 5-4 10h4"/></symbol>
+    <symbol id="transport" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14M8 15h1m6 0h1m-7 3-3 3m9-3 3 3M9 6h6"/></symbol>
+    <symbol id="health" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 7 6 0 12 6c6-6 14 1 8 7z"/><path d="M9 12h6m-3-3v6"/></symbol>
+    <symbol id="childcare" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v1m6-1v1m-6 4q3 3 6 0M12 3q-3 5 1 4"/></symbol>
+    <symbol id="training" viewBox="0 0 24 24"><path d="M2 9 12 4l10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v8"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+    <symbol id="remove" viewBox="0 0 24 24"><path d="M3 6h18m-12 0V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+  </svg>
+
+  <header>
+    <div class="wrap line">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+          <rect width="34" height="34" rx="10" fill="#075b50"/>
+          <path d="M8 8h20l-4 6H8zM8 17h14l-4 6H8z" fill="#8ff1c7"/>
+          <path d="M8 17h6v10H8z" fill="#fff"/>
+        </svg>FlexPay
+      </div>
+      <div class="tools">
+        <label class="person picker" id="person" hidden>
+          <span id="avatar"></span>
+          <span class="identity"><strong id="name"></strong><small id="dept"></small></span>
+          <svg class="icon"><use href="#down"/></svg>
+          <select aria-label="Employee" id="employee"></select>
+        </label>
+        <button class="plain" id="refresh" title="Refresh data" aria-label="Refresh data">
+          <svg class="icon"><use href="#reload"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="line heading">
+      <h1>Benefit plans</h1>
+      <div class="tools">
+        <div class="months">
+          <button id="prev" class="plain" aria-label="Previous month"><svg class="icon"><use href="#down"/></svg></button>
+          <label class="picker">
+            <svg class="icon"><use href="#calendar"/></svg>
+            <span id="monthLabel"></span>
+            <select id="month" aria-label="Projection month"></select>
+          </label>
+          <button id="next" class="plain" aria-label="Next month"><svg class="icon"><use href="#down"/></svg></button>
+        </div>
+        <button id="add" class="primary" disabled><svg class="icon"><use href="#plus"/></svg>Add benefit</button>
+      </div>
+    </div>
+    <p id="status" role="status">Loading employees…</p>
+    <noscript>Enable JavaScript to view and edit benefit plans.</noscript>
+
+    <div id="content" hidden>
+      <p id="warning" role="alert" hidden></p>
+      <section class="overview" aria-label="Monthly overview">
+        <div class="budget">
+          <div class="line"><h2>Monthly allocation</h2><span id="flag"></span></div>
+          <div class="amount"><strong id="total"></strong> <span id="maximum"></span></div>
+          <div class="meter" aria-hidden="true"><div id="fill"></div></div>
+          <div class="line"><span id="used"></span><strong id="remaining"></strong></div>
+        </div>
+        <div class="split">
+          <div class="ring" id="ring" aria-hidden="true">
+            <div><b id="share"></b><span>Tax-free</span></div>
+          </div>
+          <div class="legend">
+            <div><span>Tax-free</span><strong id="free"></strong></div>
+            <div><span>Taxable</span><strong id="taxed"></strong></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="panels">
+        <section class="panel allocations">
+          <div class="panelHead line"><h2>Monthly benefits</h2><span id="count"></span></div>
+          <div id="empty" hidden>
+            <strong>No allocations yet</strong>
+            <p>Choose Add benefit to set up a recurring amount.</p>
+          </div>
+          <table id="items" aria-label="Monthly benefit allocations">
+            <thead><tr><th>Benefit</th><th>Allocated</th><th>Tax-free</th><th>Taxable</th><th><span class="sr">Actions</span></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </section>
+        <aside class="panel">
+          <div class="panelHead line"><h2>Annual projection</h2><span id="year"></span></div>
+          <dl>
+            <div><dt>Gross salary</dt><dd id="salary"></dd></div>
+            <div><dt>Salary cap (30%)</dt><dd id="cap"></dd></div>
+            <div class="subtotal"><dt>Benefits</dt><dd id="annual"></dd></div>
+            <div><dt>Tax-free</dt><dd id="annualFree"></dd></div>
+            <div><dt>Taxable</dt><dd id="annualTaxed"></dd></div>
+          </dl>
+          <p class="note">This projection repeats the current plan from January to December. Tax-free amounts can fall as annual limits run out.</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="editor" aria-labelledby="title">
+    <form id="form">
+      <h2 id="title"></h2>
+      <p id="context"></p>
+      <fieldset id="fields">
+        <label>Benefit<select id="benefit"></select></label>
+        <label>Monthly amount (€)
+          <input id="amount" inputmode="decimal" required maxlength="11" placeholder="0.00" autocomplete="off">
+        </label>
+      </fieldset>
+      <p class="note">Changes apply to the recurring plan across all projected months.</p>
+      <p id="problem" role="alert" hidden></p>
+      <div class="tools"><button id="cancel" type="button">Cancel</button><button class="primary" id="save">Save</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
