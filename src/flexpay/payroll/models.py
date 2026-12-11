@@ -15,11 +15,12 @@ class Payslip(Base):
     __table_args__ = (UniqueConstraint("employee_id", "month"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # A link by id, not a foreign key yet: Employees is joined at Milestone 3.
+    # The employee, from Employees: Payroll checks that it exists.
     employee_id: Mapped[int] = mapped_column(index=True)
     # The month paid, ISO "YYYY-MM".
     month: Mapped[str] = mapped_column(String(7))
-    # Our own copies until Milestone 3, when they come from Employees and Plans.
+    # Taken from Employees and Benefit plans when the payslip is made, and kept
+    # as they were: a payslip shows what was paid that month.
     gross_annual_salary: Mapped[Decimal] = mapped_column(
         "gross_annual_salary_cents", Money
     )

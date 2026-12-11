@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from flexpay.database import SessionDep
+from flexpay.payroll.logic import PayslipInputError, salary_and_flexible_amount
 from flexpay.payroll.models import Payslip
 from flexpay.payroll.schemas import MAX_ID, MONTH_PATTERN, PayslipIn, PayslipOut
 
@@ -28,6 +29,22 @@ def save(session: SessionDep, row: Payslip) -> PayslipOut:
     return PayslipOut.model_validate(row)
 
 
+def fill_in(session: SessionDep, row: Payslip, payslip: PayslipIn) -> None:
+    """Sets whose payslip it is and for which month, with the salary from
+    Employees and the flexible amount from Benefit plans as they are now.
+    Answers 422 if the employee doesn't exist or their plan is over the cap."""
+    try:
+        salary, flexible_amount = salary_and_flexible_amount(
+            session, payslip.employee_id
+        )
+    except PayslipInputError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    row.employee_id = payslip.employee_id
+    row.month = payslip.month
+    row.gross_annual_salary = salary
+    row.monthly_flexible_amount = flexible_amount
+
+
 def get_or_404(session: SessionDep, payslip_id: int) -> Payslip:
     row = session.get(Payslip, payslip_id)
     if row is None:
@@ -37,9 +54,11 @@ def get_or_404(session: SessionDep, payslip_id: int) -> Payslip:
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_payslip(new: PayslipIn, session: SessionDep) -> PayslipOut:
-    """Records the payslip of one employee for one month, and returns it with
-    the pay calculated: taxable base, income tax and net pay."""
-    row = Payslip(**new.model_dump())
+    """Records the payslip of one employee for one month, with their salary and
+    benefit plan as they are now, and returns it with the pay calculated:
+    taxable base, income tax and net pay."""
+    row = Payslip()
+    fill_in(session, row, new)
     session.add(row)
     return save(session, row)
 
@@ -69,10 +88,10 @@ def read_payslip(payslip_id: PayslipId, session: SessionDep) -> PayslipOut:
 def update_payslip(
     payslip_id: PayslipId, changed: PayslipIn, session: SessionDep
 ) -> PayslipOut:
-    """Replaces a payslip, and returns it with the pay calculated again."""
+    """Replaces a payslip, taking the salary and the benefit plan again as they
+    are now, and returns it with the pay calculated again."""
     row = get_or_404(session, payslip_id)
-    for field, value in changed.model_dump().items():
-        setattr(row, field, value)
+    fill_in(session, row, changed)
     return save(session, row)
 
 
