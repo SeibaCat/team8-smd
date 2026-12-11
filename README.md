@@ -166,6 +166,39 @@ so you only edit the files of your own package and add `tests/test_<module>.py`:
 
 The Benefit spending module (`src/flexpay/spending/`) is the worked example.
 
+## Web frontend
+
+Plain HTML and JavaScript in `frontend/`, one folder per module page, served on the
+same address as the API: the pages call `/api/<module>/` directly, so in Docker
+Compose the web service must send `/api/` to the API container.
+
+    frontend/
+        index.html  dashboard.js   the dashboard (the cross-module feature)
+        shell.js    shell.css      the navigation bar of every page
+        common.css                 the shared look of the dashboard and Savings pages
+        employees/  plans/  savings/  ...   one page per module
+
+**Adding your page to the navigation** (owner: Nicolas, frontend shell and dashboard):
+add one line to `PAGES` in `frontend/shell.js`, and load the shell in your page's `<head>`:
+
+    <script src="/shell.js" defer></script>
+
+**The dashboard** (`/`) reads `GET /api/savings/dashboard?year=YYYY`, which combines
+Employees (salary, department), Benefit plans (the yearly amount and its tax-free part),
+Benefit spending (what was spent that year) and Payroll (net pay of that year's payslips):
+the income tax saved per employee, per department and for the whole company, and each
+department's benefit budget against what its plans add up to.
+
+**Savings & budgets** (`/savings/`, module 6):
+
+| Endpoint | What it does |
+|---|---|
+| `POST/GET /api/savings/`, `GET/PUT/DELETE /api/savings/{id}` | savings scenarios ("what if" an employee took this much as benefits); without a salary, the employee's salary from Employees is used |
+| `GET /api/savings/{id}/result` | the calculated result: income tax without the plan and with it, and the saving (never more than the 30 % cap is tax free) |
+| `GET /api/savings/employees/{employee_id}` | the real saving of an employee, from their salary and the tax-free part of their benefit plan |
+| `POST/GET /api/savings/budgets/`, `PUT/DELETE /api/savings/budgets/{id}` | the yearly benefit budget of each department (one per department and year) |
+| `GET /api/savings/dashboard` | the dashboard above |
+
 
 ## Project board
 
