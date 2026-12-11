@@ -6,13 +6,30 @@ from fastapi import APIRouter, HTTPException, Path, Query, status
 from sqlalchemy import select
 
 from flexpay.database import SessionDep
+from flexpay.employees.models import Employee
+from flexpay.plans.logic import get_plan_summary
 from flexpay.plans.models import BenefitPlan
-from flexpay.plans.schemas import MAX_ID, BenefitPlanIn, BenefitPlanOut
+from flexpay.plans.schemas import (
+    MAX_ID,
+    MONTH_PATTERN,
+    BenefitPlanIn,
+    BenefitPlanOut,
+    PlanSummary,
+)
 from flexpay.rules import BenefitCode
 
 router = APIRouter(prefix="/api/plans", tags=["plans"])
 
 PlanId = Annotated[int, Path(gt=0, le=MAX_ID)]
+
+
+def check_employee(session: SessionDep, employee_id: int) -> None:
+    """Also validate writes on older databases created before the foreign key."""
+    if session.get(Employee, employee_id) is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"employee {employee_id} does not exist",
+        )
 
 
 def get_or_404(session: SessionDep, plan_id: int) -> BenefitPlan:
@@ -25,7 +42,8 @@ def get_or_404(session: SessionDep, plan_id: int) -> BenefitPlan:
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_plan(new: BenefitPlanIn, session: SessionDep) -> BenefitPlanOut:
-    """Save an employee's monthly allocation to one benefit."""
+    """Save a proposed allocation. The employee summary checks the salary cap."""
+    check_employee(session, new.employee_id)
     row = BenefitPlan(**new.model_dump())
     session.add(row)
     session.commit()
@@ -48,6 +66,23 @@ def list_plans(
     return [BenefitPlanOut.model_validate(row) for row in session.scalars(query)]
 
 
+@router.get("/employees/{employee_id}/summary")
+def plan_summary(
+    employee_id: Annotated[int, Path(gt=0, le=MAX_ID)],
+    month: Annotated[str, Query(pattern=MONTH_PATTERN, examples=["2026-03"])],
+    session: SessionDep,
+) -> PlanSummary:
+    """Project the current plan from January, with monthly and annual limits.
+
+    A proposal above the salary cap can be edited. Reduce it by monthly_excess
+    before using it for payroll. This projection does not read past payslips.
+    """
+    summary = get_plan_summary(session, employee_id, month)
+    if summary is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "employee not found")
+    return summary
+
+
 @router.get("/{plan_id}")
 def read_plan(plan_id: PlanId, session: SessionDep) -> BenefitPlanOut:
     """Read one benefit allocation."""
@@ -60,6 +95,7 @@ def update_plan(
 ) -> BenefitPlanOut:
     """Replace the allocation while keeping its plan id."""
     row = get_or_404(session, plan_id)
+    check_employee(session, changed.employee_id)
     row.employee_id = changed.employee_id
     row.benefit = changed.benefit
     row.monthly_amount = changed.monthly_amount
