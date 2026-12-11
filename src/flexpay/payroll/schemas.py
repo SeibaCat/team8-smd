@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 from flexpay import rules
 
-# employee_id and Money are SQL INTEGER columns: PostgreSQL's 32-bit range.
-MAX_EMPLOYEE_ID = 2_147_483_647
+# Ids and Money are SQL INTEGER columns: PostgreSQL's 32-bit range.
+MAX_ID = 2_147_483_647
 MAX_MONEY = Decimal("21474836.47")
 
 MONTHS_PER_YEAR = 12
@@ -21,7 +21,7 @@ class PayslipIn(BaseModel):
     """A payslip, as the client sends it: whose, which month, the gross salary
     and how much of it goes to benefits each month."""
 
-    employee_id: int = Field(gt=0, le=MAX_EMPLOYEE_ID)
+    employee_id: int = Field(gt=0, le=MAX_ID)
     month: str = Field(pattern=MONTH_PATTERN, examples=["2026-03"])
     gross_annual_salary: Decimal = Field(gt=0, le=MAX_MONEY, decimal_places=2)
     monthly_flexible_amount: Decimal = Field(ge=0, le=MAX_MONEY, decimal_places=2)
