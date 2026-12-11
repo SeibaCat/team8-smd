@@ -123,3 +123,77 @@ def test_plans_and_spending_use_separate_tables(client):
 
     assert client.get("/api/plans/").json() == [MEAL | {"id": 1}]
     assert client.get("/api/spending/").json() == [purchase | {"id": 1}]
+
+
+def test_read_one_plan_by_plan_id(client):
+    # One employee can have more than one allocation.
+    second = TRANSPORT | {"employee_id": 1}
+    assert client.post("/api/plans/", json=MEAL).status_code == 201
+    assert client.post("/api/plans/", json=second).status_code == 201
+
+    response = client.get("/api/plans/2")
+
+    assert response.status_code == 200
+    assert response.json() == second | {"id": 2}
+
+
+def test_update_replaces_one_plan_and_commits_exact_amount(client, session):
+    assert client.post("/api/plans/", json=MEAL).status_code == 201
+
+    response = client.put("/api/plans/1", json=TRANSPORT)
+
+    assert response.status_code == 200
+    assert response.json() == TRANSPORT | {"id": 1}
+    assert client.get("/api/plans/?employee_id=1").json() == []
+    assert client.get("/api/plans/?employee_id=2").json() == [TRANSPORT | {"id": 1}]
+    with Session(session.get_bind()) as fresh_session:
+        saved = fresh_session.get(BenefitPlan, 1)
+        assert saved.monthly_amount == Decimal("54.60")
+        assert saved.benefit == "transport"
+        assert saved.employee_id == 2
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        TRANSPORT | {"monthly_amount": "54.601"},
+        TRANSPORT | {"benefit": "gym"},
+        TRANSPORT | {"employee_id": 0},
+        {"monthly_amount": "100.00"},
+    ],
+)
+def test_invalid_update_preserves_the_original_plan(client, body):
+    assert client.post("/api/plans/", json=MEAL).status_code == 201
+
+    response = client.put("/api/plans/1", json=body)
+
+    assert response.status_code == 422
+    assert client.get("/api/plans/1").json() == MEAL | {"id": 1}
+
+
+def test_delete_removes_only_the_requested_plan(client, session):
+    assert client.post("/api/plans/", json=MEAL).status_code == 201
+    assert client.post("/api/plans/", json=TRANSPORT).status_code == 201
+
+    response = client.delete("/api/plans/1")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/api/plans/1").status_code == 404
+    assert client.get("/api/plans/").json() == [TRANSPORT | {"id": 2}]
+    with Session(session.get_bind()) as fresh_session:
+        assert fresh_session.get(BenefitPlan, 1) is None
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+@pytest.mark.parametrize(
+    ("plan_id", "expected_status"), [(99, 404), (0, 422), (2_147_483_648, 422)]
+)
+def test_missing_or_invalid_plan_id(client, method, plan_id, expected_status):
+    assert client.post("/api/plans/", json=MEAL).status_code == 201
+    body = TRANSPORT if method == "PUT" else None
+
+    response = client.request(method, f"/api/plans/{plan_id}", json=body)
+
+    assert response.status_code == expected_status
+    assert client.get("/api/plans/").json() == [MEAL | {"id": 1}]
