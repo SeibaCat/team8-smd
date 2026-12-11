@@ -1,0 +1,61 @@
+/* Shared look of the dashboard and the Savings page (the same palette as the
+   Employees and Benefit plans pages). */
+:root {
+  --ink: #152e30; --muted: #586d71; --line: #dee6e4; --green: #076958;
+  --deep: #093e39; --mint: #83efc1; --gold: #ffc47c; --red: #a73322;
+  font: 15px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink); background: #f4f7f6;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, p, h1, h2, h3 { margin: 0; }
+button, input, select { color: inherit; font: inherit; }
+button { cursor: pointer; }
+.wrap { width: min(1140px, 92%); margin: auto; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+header { background: white; border-bottom: 1px solid var(--line); }
+header .line { height: 74px; }
+.brand { letter-spacing: -1px; font-size: 23px; font-weight: 750; }
+.heading { margin: 32px 0 22px; }
+h1 { font-size: clamp(28px, 3vw, 36px); letter-spacing: -1.35px; line-height: 1.2; }
+h2 { font-size: 19px; letter-spacing: -.4px; margin: 34px 0 12px; }
+.muted { color: var(--muted); }
+input, select, button {
+  background: white; border: 1px solid #ccd8d5; border-radius: 9px; padding: 9px 13px;
+}
+button { font-weight: 600; font-size: 14px; }
+button:hover { background: #eff4f2; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus, select:focus { outline: 3px solid #38ad96; outline-offset: 2px; }
+.primary { color: white; background: var(--green); border-color: transparent; }
+.primary:hover { background: var(--deep); }
+.danger { color: var(--red); }
+.status { background: #e3f2ee; border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+.status.error { color: var(--red); background: #ffeddf; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.card { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.card .label { color: var(--muted); font-size: 13px; }
+.card .value { font-size: 26px; font-weight: 700; letter-spacing: -.8px; margin-top: 4px; }
+.card.hero { background: var(--deep); color: white; border-color: transparent; }
+.card.hero .label { color: #cae3da; }
+.card.hero .value { color: var(--mint); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); background: #fafcfb; }
+tr:last-child td { border-bottom: none; }
+.num { text-align: right; }
+.good { color: var(--green); font-weight: 600; }
+.bad { color: var(--red); font-weight: 600; }
+.bar { height: 8px; background: #e3ece9; border-radius: 8px; overflow: hidden; min-width: 90px; }
+.bar > div { height: 100%; background: var(--green); }
+.bar > div.over { background: var(--red); }
+form.panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+form.panel h3 { grid-column: 1 / -1; font-size: 16px; }
+form.panel label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); min-width: 0; }
+form.panel input, form.panel select { width: 100%; }
+form.panel .buttons { display: flex; gap: 8px; }
+.actions { display: flex; gap: 6px; justify-content: flex-end; }
+.actions button { padding: 6px 10px; font-size: 13px; }
