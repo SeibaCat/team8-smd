@@ -80,3 +80,93 @@ def test_total_cost_of_a_huge_id_is_422(client):
     response = client.get("/api/employees/99999999999999999999/total-cost")
 
     assert response.status_code == 422
+
+
+def test_read_one_employee(client):
+    client.post("/api/employees/", json=ANA)
+
+    response = client.get("/api/employees/1")
+
+    assert response.status_code == 200
+    assert response.json() == ANA | {"id": 1}
+
+
+def test_read_unknown_employee_is_404(client):
+    response = client.get("/api/employees/999")
+
+    assert response.status_code == 404
+
+
+def test_update_an_employee(client):
+    client.post("/api/employees/", json=ANA)
+
+    response = client.put("/api/employees/1", json=LUIS)
+
+    assert response.status_code == 200
+    assert response.json() == LUIS | {"id": 1}
+    assert client.get("/api/employees/1").json() == LUIS | {"id": 1}
+
+
+def test_delete_an_employee_with_plans_is_409(client):
+    client.post("/api/employees/", json=ANA)
+    plan = {"employee_id": 1, "benefit": "meal", "monthly_amount": "100.00"}
+    client.post("/api/plans/", json=plan)
+
+    response = client.delete("/api/employees/1")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "employee 1 still has benefit plans, delete them first"
+    )
+    assert client.get("/api/employees/1").status_code == 200
+
+
+def test_delete_an_employee_after_deleting_their_plans(client):
+    client.post("/api/employees/", json=ANA)
+    plan = {"employee_id": 1, "benefit": "meal", "monthly_amount": "100.00"}
+    client.post("/api/plans/", json=plan)
+    client.delete("/api/plans/1")
+
+    response = client.delete("/api/employees/1")
+
+    assert response.status_code == 204
+
+
+def test_update_unknown_employee_is_404(client):
+    response = client.put("/api/employees/999", json=ANA)
+
+    assert response.status_code == 404
+
+
+def test_update_with_invalid_data_is_422(client):
+    client.post("/api/employees/", json=ANA)
+
+    response = client.put("/api/employees/1", json=ANA | {"name": ""})
+
+    assert response.status_code == 422
+    assert client.get("/api/employees/1").json() == ANA | {"id": 1}
+
+
+def test_delete_an_employee(client):
+    client.post("/api/employees/", json=ANA)
+    client.post("/api/employees/", json=LUIS)
+
+    response = client.delete("/api/employees/1")
+
+    assert response.status_code == 204
+    assert client.get("/api/employees/").json() == [LUIS | {"id": 2}]
+
+
+def test_delete_unknown_employee_is_404(client):
+    response = client.delete("/api/employees/999")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+def test_a_huge_id_is_422(client, method):
+    kwargs = {"json": ANA} if method == "put" else {}
+
+    response = getattr(client, method)("/api/employees/99999999999999999999", **kwargs)
+
+    assert response.status_code == 422
