@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Savings &amp; budgets · FlexPay</title>
+  <link rel="stylesheet" href="/common.css">
+  <script src="/shell.js" defer></script>
+  <script type="module" src="./savings.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <div class="brand">FlexPay</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="heading">
+      <h1>Savings &amp; budgets</h1>
+      <p class="muted">Try "what if" scenarios: how much income tax an employee saves by taking
+        part of the salary as benefits, and set each department's yearly benefit budget.</p>
+    </div>
+
+    <p id="status" class="status" role="status">Loading…</p>
+
+    <h2>Savings scenarios</h2>
+    <div class="table-wrap">
+      <table id="scenarioTable" hidden>
+        <thead><tr>
+          <th>ID</th><th>Employee</th><th class="num">Gross salary</th>
+          <th class="num">Benefits a month</th><th class="num">Tax without</th>
+          <th class="num">Tax with</th><th class="num">Saved a year</th>
+          <th class="num">Saved a month</th><th></th>
+        </tr></thead>
+        <tbody id="scenarios"></tbody>
+      </table>
+    </div>
+    <p id="noScenarios" class="muted" hidden>No scenarios yet. Add the first one below.</p>
+
+    <form id="scenarioForm" class="panel">
+      <h3 id="scenarioTitle">Add a scenario</h3>
+      <label>Employee <select id="employee" required></select></label>
+      <label>Gross annual salary (€)
+        <input id="salary" type="number" min="0.01" step="0.01" placeholder="Employee's salary">
+      </label>
+      <label>Benefits per month (€)
+        <input id="flexible" type="number" min="0" step="0.01" required>
+      </label>
+      <div class="buttons">
+        <button type="submit" class="primary" id="saveScenario">Add scenario</button>
+        <button type="button" id="cancelScenario" hidden>Cancel</button>
+      </div>
+    </form>
+
+    <h2>Department budgets</h2>
+    <div class="table-wrap">
+      <table id="budgetTable" hidden>
+        <thead><tr>
+          <th>Year</th><th>Department</th><th class="num">Yearly benefit budget</th><th></th>
+        </tr></thead>
+        <tbody id="budgets"></tbody>
+      </table>
+    </div>
+    <p id="noBudgets" class="muted" hidden>No budgets yet. The dashboard compares each
+      department's plans with its budget.</p>
+
+    <form id="budgetForm" class="panel" style="margin-bottom:40px">
+      <h3 id="budgetTitle">Add a budget</h3>
+      <label>Department <input id="department" list="departments" required maxlength="100"></label>
+      <datalist id="departments"></datalist>
+      <label>Year <input id="year" type="number" min="2000" max="2100" required></label>
+      <label>Yearly budget (€) <input id="budget" type="number" min="0" step="0.01" required></label>
+      <div class="buttons">
+        <button type="submit" class="primary" id="saveBudget">Add budget</button>
+        <button type="button" id="cancelBudget" hidden>Cancel</button>
+      </div>
+    </form>
+    <noscript>Enable JavaScript to use this page.</noscript>
+  </main>
+</body>
+</html>
