@@ -107,6 +107,31 @@ def test_update_an_employee(client):
     assert client.get("/api/employees/1").json() == LUIS | {"id": 1}
 
 
+def test_delete_an_employee_with_plans_is_409(client):
+    client.post("/api/employees/", json=ANA)
+    plan = {"employee_id": 1, "benefit": "meal", "monthly_amount": "100.00"}
+    client.post("/api/plans/", json=plan)
+
+    response = client.delete("/api/employees/1")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "employee 1 still has benefit plans, delete them first"
+    )
+    assert client.get("/api/employees/1").status_code == 200
+
+
+def test_delete_an_employee_after_deleting_their_plans(client):
+    client.post("/api/employees/", json=ANA)
+    plan = {"employee_id": 1, "benefit": "meal", "monthly_amount": "100.00"}
+    client.post("/api/plans/", json=plan)
+    client.delete("/api/plans/1")
+
+    response = client.delete("/api/employees/1")
+
+    assert response.status_code == 204
+
+
 def test_update_unknown_employee_is_404(client):
     response = client.put("/api/employees/999", json=ANA)
 
