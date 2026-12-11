@@ -37,12 +37,12 @@ Each module has its own database table, API router under `/api/<module>/`, page 
 | 5 | Payroll | Payslip: `employee_id`, month, gross salary, flexible amount | Gross → taxable base → income tax → net pay | Salary from Employees, flexible amount from Plans | #5 |
 | 6 | Savings & budgets report | SavingsScenario (salary, flexible amount) and DepartmentBudget | Tax with the plan vs without it; budget vs actual | The dashboard combines Employees, Plans, Spending and Payroll | #6 |
 
-**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and the flexible amount from Benefit plans instead of storing its own copy, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
+**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and the flexible amount (the total of the employee's benefit plan) from Benefit plans, instead of the client typing them, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
 
 ## Working independently
 
 - **One folder, one router, one table per module.** You only edit your own module's files, so two people never change the same file.
-- **Links are IDs.** Modules refer to an employee with an integer `employee_id` and to a benefit with its code: `meal`, `transport`, `health`, `childcare`, `training`. Foreign keys and calls between modules are added at Milestone 3, when the modules are put together; the copies a module keeps until then (like the salary in a payslip) are replaced by the real data.
+- **Links are IDs.** Modules refer to an employee with an integer `employee_id` and to a benefit with its code: `meal`, `transport`, `health`, `childcare`, `training`. Foreign keys and calls between modules are added at Milestone 3, when the modules are put together; the copies a module keeps until then are replaced by the real data. A copy stays only where it records the past: a payslip keeps the salary and the flexible amount of its month, so it doesn't change when the employee's salary or plan changes later.
 - **Shared rules in one place.** The values below go in a single shared `rules.py`, added in the first pull request of Milestone 2 (Raul). Every module imports them from there; nobody copies them.
 - **Your own sample data.** Tests and pages use the module's own sample rows, so no module waits for another to be finished.
 - **Money:** `Decimal` in Python, whole cents (or `NUMERIC`) in the database, never a float. **Dates:** ISO `YYYY-MM-DD`.
