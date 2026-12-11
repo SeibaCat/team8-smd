@@ -1,0 +1,39 @@
+:root {
+  --ink: #152e30; --muted: #586d71; --line: #dee6e4; --green: #076958;
+  --deep: #093e39; --red: #a73322;
+  font: 15px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink); background: #f4f7f6;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, p, h1, h2 { margin: 0; }
+button, input, select { color: inherit; font: inherit; }
+button { cursor: pointer; }
+.wrap { width: min(1140px, 92%); margin: auto; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+header { background: white; border-bottom: 1px solid var(--line); }
+header .line { height: 74px; }
+.brand { letter-spacing: -1px; font-size: 23px; font-weight: 750; }
+.heading { margin: 32px 0 22px; }
+.filter { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+input, select, button {
+  background: white; border: 1px solid #ccd8d5; border-radius: 9px; padding: 10px 14px;
+}
+button { font-weight: 600; font-size: 14px; }
+button:hover { background: #eff4f2; }
+button:disabled { opacity: .5; cursor: default; }
+.primary { color: white; background: var(--green); border-color: transparent; }
+.primary:hover { background: var(--deep); }
+.danger { color: var(--red); }
+#status { margin-bottom: 14px; color: var(--muted); }
+#status.error { color: var(--red); font-weight: 600; }
+table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); background: #fafcfb; }
+tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.actions { display: flex; gap: 8px; justify-content: flex-end; }
+form { margin: 32px 0 60px; padding: 22px; background: white; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 14px; max-width: 520px; }
+form label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+form input { color: var(--ink); }
+.buttons { display: flex; gap: 10px; }
