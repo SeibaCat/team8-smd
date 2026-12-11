@@ -56,6 +56,32 @@ def test_invalid_data_is_422(client, change):
     assert client.get("/api/employees/").json() == []
 
 
+def test_total_cost_is_salary_plus_30_percent(client):
+    client.post("/api/employees/", json=ANA)
+
+    response = client.get("/api/employees/1/total-cost")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "employee_id": 1,
+        "gross_annual_salary": "42000.00",
+        "employer_social_security": "12600.00",
+        "total_cost": "54600.00",
+    }
+
+
+def test_total_cost_of_unknown_employee_is_404(client):
+    response = client.get("/api/employees/99/total-cost")
+
+    assert response.status_code == 404
+
+
+def test_total_cost_of_a_huge_id_is_422(client):
+    response = client.get("/api/employees/99999999999999999999/total-cost")
+
+    assert response.status_code == 422
+
+
 def test_read_one_employee(client):
     client.post("/api/employees/", json=ANA)
 
@@ -110,3 +136,12 @@ def test_delete_unknown_employee_is_404(client):
     response = client.delete("/api/employees/999")
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+def test_a_huge_id_is_422(client, method):
+    kwargs = {"json": ANA} if method == "put" else {}
+
+    response = getattr(client, method)("/api/employees/99999999999999999999", **kwargs)
+
+    assert response.status_code == 422
