@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · FlexPay</title>
+  <link rel="stylesheet" href="/common.css">
+  <script src="/shell.js" defer></script>
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <div class="brand">FlexPay</div>
+      <label class="muted">Year <select id="year" aria-label="Year"></select></label>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="heading">
+      <h1>Company dashboard</h1>
+      <p class="muted">How much the flexible plans save in income tax, combining Employees,
+        Benefit plans, Spending and Payroll.</p>
+    </div>
+
+    <p id="status" class="status" role="status">Loading the dashboard…</p>
+
+    <div id="content" hidden>
+      <section class="cards" aria-label="Company totals">
+        <div class="card hero"><div class="label">Tax saved this year</div><div class="value" id="saving"></div></div>
+        <div class="card"><div class="label">Employees</div><div class="value" id="employees"></div></div>
+        <div class="card"><div class="label">In flexible plans (a year)</div><div class="value" id="flexible"></div></div>
+        <div class="card"><div class="label">Spent with benefits</div><div class="value" id="spent"></div></div>
+        <div class="card"><div class="label">Net pay paid</div><div class="value" id="netpay"></div></div>
+      </section>
+
+      <h2>Per department: savings and budget vs actual</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Department</th><th class="num">Employees</th><th class="num">Tax saved</th>
+            <th class="num">In plans (actual)</th><th class="num">Budget</th><th>Used</th>
+            <th class="num">Remaining</th>
+          </tr></thead>
+          <tbody id="departments"></tbody>
+        </table>
+      </div>
+
+      <h2>Per employee</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Employee</th><th>Department</th><th class="num">Gross salary</th>
+            <th class="num">In plan (a year)</th><th class="num">Tax without plan</th>
+            <th class="num">Tax with plan</th><th class="num">Saved</th>
+            <th class="num">Spent</th><th class="num">Net pay paid</th>
+          </tr></thead>
+          <tbody id="people"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin:14px 0 40px">Budgets are set on the
+        <a href="/savings/">Savings &amp; budgets</a> page. Tax uses the simplified IRPF
+        scale in the README; only the tax-free part of each plan lowers the tax.</p>
+    </div>
+  </main>
+</body>
+</html>

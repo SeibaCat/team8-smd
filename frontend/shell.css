@@ -1,0 +1,23 @@
+/* The navigation bar of every page (see shell.js). Same colours as the pages. */
+.fp-shell {
+  background: #093e39;
+  font: 14px/1.4 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+.fp-shell-links {
+  width: min(1140px, 92%);
+  margin: auto;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+.fp-shell a {
+  color: #cae3da;
+  text-decoration: none;
+  padding: 11px 14px;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.fp-shell a:hover { color: white; }
+.fp-shell a[aria-current="page"] { color: white; border-bottom-color: #83efc1; }
+.fp-shell a:focus-visible { outline: 3px solid #38ad96; outline-offset: -3px; }
