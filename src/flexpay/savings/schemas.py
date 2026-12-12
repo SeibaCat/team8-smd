@@ -4,8 +4,10 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Same upper limit as the ids of the other modules (a 32-bit integer).
+# Same upper limits as the other modules: what a 32-bit integer holds, for an id
+# and for an amount in cents (PostgreSQL refuses more with "integer out of range").
 MAX_ID = 2_147_483_647
+MAX_MONEY = Decimal("21474836.47")
 
 
 class SavingsScenarioIn(BaseModel):
@@ -17,9 +19,9 @@ class SavingsScenarioIn(BaseModel):
 
     employee_id: int = Field(gt=0, le=MAX_ID)
     gross_annual_salary: Decimal | None = Field(
-        default=None, gt=0, max_digits=12, decimal_places=2
+        default=None, gt=0, le=MAX_MONEY, decimal_places=2
     )
-    monthly_flexible_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    monthly_flexible_amount: Decimal = Field(ge=0, le=MAX_MONEY, decimal_places=2)
 
 
 class SavingsScenarioOut(BaseModel):
@@ -72,7 +74,7 @@ class DepartmentBudgetIn(BaseModel):
 
     department: str = Field(min_length=1, max_length=100)
     year: int = Field(ge=2000, le=2100)
-    annual_budget: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    annual_budget: Decimal = Field(ge=0, le=MAX_MONEY, decimal_places=2)
 
 
 class DepartmentBudgetOut(DepartmentBudgetIn):
