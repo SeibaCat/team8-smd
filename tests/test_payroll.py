@@ -28,6 +28,8 @@ LUIS_FEBRUARY = {"employee_id": 2, "month": "2026-02"}
 ANA_PAY = {
     "gross_annual_salary": "30000.00",
     "monthly_flexible_amount": "200.00",
+    "monthly_tax_free": "200.00",
+    "annual_tax_free": "2400.00",
     "monthly_gross_salary": "2500.00",
     "monthly_taxable_base": "2300.00",
     "monthly_income_tax": "537.13",
@@ -37,6 +39,8 @@ ANA_PAY = {
 LUIS_PAY = {
     "gross_annual_salary": "45000.00",
     "monthly_flexible_amount": "0.00",
+    "monthly_tax_free": "0.00",
+    "annual_tax_free": "0.00",
     "monthly_gross_salary": "3750.00",
     "monthly_taxable_base": "3750.00",
     "monthly_income_tax": "1029.29",
@@ -83,6 +87,47 @@ def test_benefits_lower_the_income_tax(client):
     assert with_plan["monthly_income_tax"] == "537.13"
 
 
+def test_only_the_tax_free_part_lowers_the_taxable_base(client):
+    # Meal is tax-free up to 220 a month: of 250, 30 is taxed like salary.
+    client.post(
+        "/api/plans/",
+        json={"employee_id": 2, "benefit": "meal", "monthly_amount": "250.00"},
+    )
+
+    response = client.post("/api/payroll/", json=LUIS_FEBRUARY)
+
+    # Yearly base 45,000 - 12 x 220 = 42,360: IRPF 11,374.70, 947.89 a month.
+    # The whole 250 is paid as benefits, so the cash is 3,750 - 250 - 947.89.
+    assert response.json() == LUIS_FEBRUARY | {"id": 1} | {
+        "gross_annual_salary": "45000.00",
+        "monthly_flexible_amount": "250.00",
+        "monthly_tax_free": "220.00",
+        "annual_tax_free": "2640.00",
+        "monthly_gross_salary": "3750.00",
+        "monthly_taxable_base": "3530.00",
+        "monthly_income_tax": "947.89",
+        "net_pay": "2552.11",
+    }
+
+
+@pytest.mark.parametrize(
+    ("month", "monthly_tax_free"), [("2026-03", "41.67"), ("2026-12", "41.63")]
+)
+def test_the_yearly_limit_of_health_is_kept_in_december(
+    client, month, monthly_tax_free
+):
+    # Health is tax-free up to 500 a year: 41.67 a month, and 41.63 in December.
+    client.post(
+        "/api/plans/",
+        json={"employee_id": 2, "benefit": "health", "monthly_amount": "50.00"},
+    )
+
+    response = client.post("/api/payroll/", json={"employee_id": 2, "month": month})
+
+    assert response.json()["monthly_tax_free"] == monthly_tax_free
+    assert response.json()["annual_tax_free"] == "500.00"
+
+
 def test_an_employee_that_does_not_exist_is_422(client):
     response = client.post(
         "/api/payroll/", json={"employee_id": 99, "month": "2026-03"}
@@ -115,7 +160,9 @@ def test_a_plan_over_the_30_percent_cap_is_422(client):
     response = client.post("/api/payroll/", json=ANA_MARCH)
 
     assert response.status_code == 422
-    assert "over the 30 % cap" in response.json()["detail"]
+    assert response.json()["detail"] == (
+        "employee 1 exceeds the salary cap by 0.01 per month (maximum 750.00)"
+    )
     assert client.get("/api/payroll/").json() == []
 
 
