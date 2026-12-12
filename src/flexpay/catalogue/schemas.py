@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from flexpay.rules import BenefitCode
 
@@ -10,22 +10,6 @@ from flexpay.rules import BenefitCode
 MAX_MONEY = Decimal("21474836.47")
 # The largest id a SQL INTEGER primary key can hold.
 MAX_CATALOGUE_ID = 2_147_483_647
-
-
-class CatalogueBenefitIn(BaseModel):
-    """A benefit the company offers, as the client sends it."""
-
-    benefit: BenefitCode
-    provider: str = Field(min_length=1, max_length=100)
-    monthly_price: Decimal = Field(gt=0, le=MAX_MONEY, decimal_places=2)
-
-
-class CatalogueBenefitOut(CatalogueBenefitIn):
-    """A stored benefit, with its id."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
 
 
 class TaxSplit(BaseModel):
@@ -38,3 +22,19 @@ class TaxSplit(BaseModel):
     monthly_limit: Decimal | None
     tax_free: Decimal
     taxable: Decimal
+
+
+class CatalogueBenefitIn(BaseModel):
+    """A benefit the company offers, as the client sends it."""
+
+    benefit: BenefitCode
+    provider: str = Field(min_length=1, max_length=100)
+    monthly_price: Decimal = Field(gt=0, le=MAX_MONEY, decimal_places=2)
+
+
+class CatalogueBenefitOut(CatalogueBenefitIn):
+    """A stored benefit, with its id and the tax split of its monthly price, so
+    a client gets the whole catalogue in one request."""
+
+    id: int
+    tax_split: TaxSplit

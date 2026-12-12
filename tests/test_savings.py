@@ -153,6 +153,9 @@ def test_update_a_missing_scenario_is_404(employees):
         {"gross_annual_salary": "30000.005"},  # a fraction of a cent
         {"gross_annual_salary": "0.00"},  # no salary
         {"monthly_flexible_amount": "-50.00"},  # a negative flexible amount
+        # more cents than PostgreSQL's INTEGER holds (a 500 there, not a 422)
+        {"gross_annual_salary": "21474836.48"},
+        {"monthly_flexible_amount": "21474836.48"},
         {"employee_id": 0},  # not an employee id
         {"employee_id": 99},  # an employee that doesn't exist
     ],
@@ -242,6 +245,14 @@ def test_one_budget_per_department_and_year(client):
     response = client.post("/api/savings/budgets/", json=SALES_BUDGET)
 
     assert response.status_code == 409
+
+
+def test_a_budget_too_large_for_the_database_is_422(client):
+    # More cents than PostgreSQL's INTEGER holds: refused before it is saved.
+    budget = SALES_BUDGET | {"annual_budget": "21474836.48"}
+
+    assert client.post("/api/savings/budgets/", json=budget).status_code == 422
+    assert client.get("/api/savings/budgets/").json() == []
 
 
 # ---------- the dashboard (Employees + Plans + Spending + Payroll) ----------

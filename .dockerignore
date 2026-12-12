@@ -1,0 +1,15 @@
+# Not sent to Docker when it builds the image of the API (owner: Eric).
+.git/
+.github/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.db
+.env
+tests/
+frontend/
+data/
+nginx.conf
+compose.yaml
+Dockerfile
