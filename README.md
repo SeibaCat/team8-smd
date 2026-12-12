@@ -113,6 +113,43 @@ lists items. Both read and write the database.
   go through their owner.
 - Review other people's pull requests within 24 hours.
 
+## Architecture
+
+FlexPay is three services that run together with Docker Compose. The browser talks to one address: nginx serves the pages of `frontend/` and sends everything under `/api/` to the API, which is the only service that talks to the database.
+
+```mermaid
+flowchart LR
+    browser["Browser"]
+
+    subgraph compose["Docker Compose"]
+        web["web<br/>nginx 1.29<br/>serves frontend/<br/>port 8080"]
+        api["api<br/>FastAPI, Python 3.12<br/>port 8000"]
+        db[("db<br/>PostgreSQL 18<br/>volume pgdata")]
+    end
+
+    browser -->|"pages: /, /employees/, /plans/ ..."| web
+    browser -->|"/api/..."| web
+    web -->|"/api/, /docs"| api
+    api -->|"SQLAlchemy"| db
+
+    subgraph routers["API routers, one per module"]
+        r1["/api/employees/"]
+        r2["/api/catalogue/"]
+        r3["/api/plans/"]
+        r4["/api/payroll/"]
+        r5["/api/spending/"]
+        r6["/api/savings/"]
+    end
+
+    api --- routers
+```
+
+| Part | What it does |
+|---|---|
+| `web` | nginx: serves one page per module from `frontend/` and sends `/api/` and `/docs` to the API |
+| `api` | the FastAPI application: one router per module, all in one app; `/api/health` is used for health checks |
+| `db` | one PostgreSQL database shared by all modules; its data survives `docker compose down` |
+
 ## Run everything with Docker
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose
