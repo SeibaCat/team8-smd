@@ -1,0 +1,13 @@
+# The frontend image used locally by Compose and in Azure Container Apps.
+# It contains all pages and renders nginx.conf with the API upstream at startup.
+FROM nginx:1.29-alpine
+
+COPY frontend/ /usr/share/nginx/html/
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+
+# Compose uses http://api:8000. Azure overrides this with the API Container App name.
+# Limit envsubst to API_UPSTREAM so nginx variables such as $host remain intact.
+ENV API_UPSTREAM=http://api:8000 \
+    NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
+
+EXPOSE 80

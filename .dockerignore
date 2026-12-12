@@ -1,4 +1,4 @@
-# Not sent to Docker when it builds the image of the API (owner: Eric).
+# Not sent to Docker when it builds the API or frontend image (owner: Eric).
 .git/
 .github/
 .venv/
@@ -8,8 +8,6 @@ __pycache__/
 *.db
 .env
 tests/
-frontend/
 data/
-nginx.conf
 compose.yaml
 Dockerfile
