@@ -75,8 +75,8 @@ Income tax (IRPF), simplified: one national scale, no regions or personal allowa
 ## Conventions
 
 **Stack.** Python 3.12+, managed with `uv`; FastAPI; SQLAlchemy with SQLite
-(set through a `DATABASE_URL` environment variable, so we can switch to
-PostgreSQL in Docker later); pytest; Ruff.
+on a laptop and PostgreSQL in Docker Compose (set through a `DATABASE_URL`
+environment variable); pytest; Ruff; Docker Compose with nginx.
 
 **Layout.** One package per module under `src/flexpay/`:
 
@@ -113,7 +113,36 @@ lists items. Both read and write the database.
   go through their owner.
 - Review other people's pull requests within 24 hours.
 
-## How to run the API
+## Run everything with Docker
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose
+(Docker Desktop, or Docker Engine on Linux). From a fresh clone:
+
+    cp .env.example .env         # once; then choose a password in .env
+    docker compose up --build    # builds the API image and starts the three services
+
+| Service | What it is | Address |
+|---|---|---|
+| `web` | nginx: the pages of `frontend/`, and `/api/` sent to the API | <http://localhost:8080> |
+| `api` | the FastAPI application, built from the `Dockerfile` | <http://localhost:8000/docs> |
+| `db` | PostgreSQL 18; its data is kept in the volume `pgdata` | only inside Compose |
+
+The pages and the API share one address (`localhost:8080`), so the pages call
+`/api/<module>/` without any CORS setting. The API waits until the database is
+ready, creates the tables that don't exist yet, and the web service waits until
+the API answers `/api/health`.
+
+- `docker compose up --build` again after changing Python code or dependencies;
+  a change in `frontend/` only needs a reload of the page.
+- `docker compose down` stops everything and keeps the data;
+  `docker compose down -v` also deletes the database.
+- `docker compose logs -f api` shows the API's log.
+
+Settings come from environment variables (`src/flexpay/config.py`). Compose sets
+`DATABASE_URL` to PostgreSQL; without Docker it is a SQLite file. Secrets, like
+`POSTGRES_PASSWORD`, live only in `.env`, which is never committed.
+
+## How to run the API without Docker
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/). From the
 root of the repository:
@@ -148,6 +177,9 @@ Before opening a pull request:
     tests/
         conftest.py      fixtures: an empty database in memory, an API client on it
         test_<module>.py the tests of each module
+    Dockerfile           the image of the API (Eric)
+    compose.yaml         the services web, api and db (Eric)
+    nginx.conf           the web service: pages, and /api/ sent to the API (Eric)
 
 ### Adding your module
 
