@@ -37,7 +37,7 @@ Each module has its own database table, API router under `/api/<module>/`, page 
 | 5 | Payroll | Payslip: `employee_id`, month, gross salary, flexible amount | Gross → taxable base → income tax → net pay | Salary from Employees, flexible amount from Plans | #5 |
 | 6 | Savings & budgets report | SavingsScenario (salary, flexible amount) and DepartmentBudget | Tax with the plan vs without it; budget vs actual | The dashboard combines Employees, Plans, Spending and Payroll | #6 |
 
-**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and the flexible amount (the total of the employee's benefit plan) from Benefit plans, instead of the client typing them, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
+**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and, from Benefit plans, the total of the employee's plan and its tax-free part (only that part comes off the taxable base), instead of the client typing them, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
 
 ## Working independently
 
