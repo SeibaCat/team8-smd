@@ -54,11 +54,21 @@ class Money(TypeDecorator):
 
 
 is_sqlite = DATABASE_URL.startswith("sqlite")
+is_mssql_pyodbc = DATABASE_URL.startswith("mssql+pyodbc")
+
+if is_mssql_pyodbc:
+    # pyodbc otherwise keeps a second, process-wide connection pool in addition
+    # to SQLAlchemy's pool. Disable it before the first connection is opened so
+    # an idle API does not keep hidden Azure SQL sessions alive.
+    import pyodbc
+
+    pyodbc.pooling = False
 
 # FastAPI may use a session in a different thread from the one that opened it.
 engine = create_engine(
     DATABASE_URL,
     connect_args={"check_same_thread": False} if is_sqlite else {},
+    pool_pre_ping=True,
 )
 
 if is_sqlite:
