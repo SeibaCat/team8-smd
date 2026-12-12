@@ -37,7 +37,7 @@ Each module has its own database table, API router under `/api/<module>/`, page 
 | 5 | Payroll | Payslip: `employee_id`, month, gross salary, flexible amount | Gross → taxable base → income tax → net pay | Salary from Employees, flexible amount from Plans | #5 |
 | 6 | Savings & budgets report | SavingsScenario (salary, flexible amount) and DepartmentBudget | Tax with the plan vs without it; budget vs actual | The dashboard combines Employees, Plans, Spending and Payroll | #6 |
 
-**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and the flexible amount (the total of the employee's benefit plan) from Benefit plans, instead of the client typing them, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
+**Cross-module feature:** at Milestone 3, Payroll takes the salary from Employees and, from Benefit plans, the total of the employee's plan and its tax-free part (only that part comes off the taxable base), instead of the client typing them, and the dashboard combines all modules into the savings per employee, per department and for the whole company.
 
 ## Working independently
 
@@ -237,6 +237,15 @@ department's benefit budget against what its plans add up to.
 |---|---|
 | `POST/GET /api/spending/`, `GET/PUT/DELETE /api/spending/{id}` | purchases paid with a benefit; the employee must exist in Employees. The list can be filtered by `employee_id`, `benefit` and `year` |
 | `GET /api/spending/employees/{employee_id}/split?year=YYYY` | the calculated result: what the employee spent, month by month, split into tax-free and taxable. A benefit is tax free up to its monthly limit while its yearly limit lasts (transport: €136.36 a month, €1,500 a year) |
+
+**Payroll** (`/payroll/`, module 5): make a payslip by choosing an employee and a month.
+The page lists the payslips, filtered by employee or month, and shows how each one is
+calculated: gross salary, what is paid as benefits, taxable base, income tax and net pay.
+
+| Endpoint | What it does |
+|---|---|
+| `POST/GET /api/payroll/`, `GET/PUT/DELETE /api/payroll/{id}` | payslips: the client sends only `employee_id` and `month`; the salary comes from Employees and the plan's total and tax-free part from Benefit plans, as they are when the payslip is made or updated (422 if the employee doesn't exist or the plan is over the 30 % cap, 409 for a second payslip in the same month) |
+
 
 ## Project board
 

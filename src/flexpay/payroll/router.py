@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from flexpay.database import SessionDep
-from flexpay.payroll.logic import PayslipInputError, salary_and_flexible_amount
 from flexpay.payroll.models import Payslip
 from flexpay.payroll.schemas import MAX_ID, MONTH_PATTERN, PayslipIn, PayslipOut
+from flexpay.plans.logic import get_payroll_plan
 
 router = APIRouter(prefix="/api/payroll", tags=["payroll"])
 
@@ -31,18 +31,19 @@ def save(session: SessionDep, row: Payslip) -> PayslipOut:
 
 def fill_in(session: SessionDep, row: Payslip, payslip: PayslipIn) -> None:
     """Sets whose payslip it is and for which month, with the salary from
-    Employees and the flexible amount from Benefit plans as they are now.
-    Answers 422 if the employee doesn't exist or their plan is over the cap."""
+    Employees and the benefit plan from Plans as they are now (the
+    cross-module feature). Answers 422 if the employee doesn't exist or their
+    plan is over the 30 % cap."""
     try:
-        salary, flexible_amount = salary_and_flexible_amount(
-            session, payslip.employee_id
-        )
-    except PayslipInputError as error:
+        plan = get_payroll_plan(session, payslip.employee_id, payslip.month)
+    except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     row.employee_id = payslip.employee_id
     row.month = payslip.month
-    row.gross_annual_salary = salary
-    row.monthly_flexible_amount = flexible_amount
+    row.gross_annual_salary = plan.gross_annual_salary
+    row.monthly_flexible_amount = plan.monthly_total
+    row.monthly_tax_free = plan.monthly_tax_free
+    row.annual_tax_free = plan.annual_tax_free
 
 
 def get_or_404(session: SessionDep, payslip_id: int) -> Payslip:
