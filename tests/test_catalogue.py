@@ -125,3 +125,72 @@ def test_sample_data_is_valid(client):
     for row in rows:
         assert client.post("/api/catalogue/", json=row).status_code == 201
     assert len(client.get("/api/catalogue/").json()) == len(rows)
+
+
+def test_read_one_benefit(client):
+    client.post("/api/catalogue/", json=MEAL)
+    client.post("/api/catalogue/", json=HEALTH)
+
+    response = client.get("/api/catalogue/2")
+
+    assert response.status_code == 200
+    assert response.json() == HEALTH | {"id": 2}
+
+
+def test_update_a_benefit(client):
+    client.post("/api/catalogue/", json=MEAL)
+    new_data = {"benefit": "meal", "provider": "Pluxee", "monthly_price": "200.00"}
+
+    response = client.put("/api/catalogue/1", json=new_data)
+
+    assert response.status_code == 200
+    assert response.json() == new_data | {"id": 1}
+    assert client.get("/api/catalogue/1").json() == new_data | {"id": 1}
+
+
+def test_invalid_update_is_refused(client):
+    client.post("/api/catalogue/", json=MEAL)
+
+    response = client.put("/api/catalogue/1", json=MEAL | {"monthly_price": "0.00"})
+
+    assert response.status_code == 422
+    assert client.get("/api/catalogue/1").json() == MEAL | {"id": 1}
+
+
+def test_delete_a_benefit(client):
+    client.post("/api/catalogue/", json=MEAL)
+    client.post("/api/catalogue/", json=HEALTH)
+
+    response = client.delete("/api/catalogue/1")
+
+    assert response.status_code == 204
+    assert client.get("/api/catalogue/").json() == [HEALTH | {"id": 2}]
+    assert client.get("/api/catalogue/1").status_code == 404
+
+
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+def test_unknown_id_is_404(client, method):
+    kwargs = {"json": MEAL} if method == "put" else {}
+
+    response = getattr(client, method)("/api/catalogue/999", **kwargs)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Benefit not found"}
+
+
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+@pytest.mark.parametrize("bad_id", ["0", "99999999999999999999", "abc"])
+def test_bad_id_is_422(client, method, bad_id):
+    kwargs = {"json": MEAL} if method == "put" else {}
+
+    response = getattr(client, method)(f"/api/catalogue/{bad_id}", **kwargs)
+
+    assert response.status_code == 422
+
+
+def test_tax_split_is_not_read_as_an_id(client):
+    response = client.get(
+        "/api/catalogue/tax-split", params={"benefit": "meal", "amount": "10"}
+    )
+
+    assert response.status_code == 200

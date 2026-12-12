@@ -8,6 +8,8 @@ from flexpay.rules import BenefitCode
 
 # Money stores cents in SQL INTEGER, including PostgreSQL's 32-bit range.
 MAX_MONEY = Decimal("21474836.47")
+# The largest id a SQL INTEGER primary key can hold.
+MAX_CATALOGUE_ID = 2_147_483_647
 
 
 class CatalogueBenefitIn(BaseModel):
