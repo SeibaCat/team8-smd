@@ -14,7 +14,7 @@ class Transaction(Base):
     __tablename__ = "spending_transactions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # A link by id, not a foreign key yet: Employees is joined at Milestone 3.
+    # The employee of the Employees module: the router checks that they exist.
     employee_id: Mapped[int] = mapped_column(index=True)
     benefit: Mapped[str] = mapped_column(String(20))
     date: Mapped[datetime.date]

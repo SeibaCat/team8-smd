@@ -12,7 +12,9 @@ const PAGES = [
   { href: '/plans/', label: 'Benefit plans' },
   { href: '/payroll/', label: 'Payroll' },
   { href: '/savings/', label: 'Savings & budgets' },
+  { href: '/spending/', label: 'Spending' },
   // Not built yet: add them when the page exists.
+  // { href: '/catalogue/', label: 'Benefits catalogue' },
   // { href: '/spending/', label: 'Spending' },
 ];
 

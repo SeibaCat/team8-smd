@@ -1,0 +1,59 @@
+/* The Benefit spending page: the same palette as the other FlexPay pages. */
+:root {
+  --ink: #152e30; --muted: #586d71; --line: #dee6e4; --green: #076958;
+  --deep: #093e39; --mint: #83efc1; --red: #a73322;
+  font: 15px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink); background: #f4f7f6;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, p, h1, h2, h3 { margin: 0; }
+button, input, select { color: inherit; font: inherit; }
+button { cursor: pointer; }
+a { color: var(--green); }
+.wrap { width: min(1140px, 92%); margin: auto; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+header { background: white; border-bottom: 1px solid var(--line); }
+header .line { height: 74px; }
+.brand { letter-spacing: -1px; font-size: 23px; font-weight: 750; }
+.heading { margin: 32px 0 22px; }
+h2 { font-size: 19px; letter-spacing: -.4px; margin: 34px 0 8px; }
+.muted { color: var(--muted); margin-bottom: 12px; }
+.filters { display: flex; gap: 14px; }
+.filters label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.filters input { width: 100px; }
+input, select, button {
+  background: white; border: 1px solid #ccd8d5; border-radius: 9px; padding: 9px 13px;
+}
+button { font-weight: 600; font-size: 14px; }
+button:hover { background: #eff4f2; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus, select:focus { outline: 3px solid #38ad96; outline-offset: 2px; }
+.primary { color: white; background: var(--green); border-color: transparent; }
+.primary:hover { background: var(--deep); }
+.danger { color: var(--red); }
+#status { margin-bottom: 14px; color: var(--muted); }
+#status.error { color: var(--red); font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.card { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.card .label { color: var(--muted); font-size: 13px; }
+.card .value { font-size: 26px; font-weight: 700; letter-spacing: -.8px; margin-top: 4px; }
+.card.hero { background: var(--deep); color: white; border-color: transparent; }
+.card.hero .label { color: #cae3da; }
+.card.hero .value { color: var(--mint); }
+table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); background: #fafcfb; }
+tr:last-child td { border-bottom: none; }
+.num { text-align: right; white-space: nowrap; }
+.detail { color: var(--muted); font-size: 13px; }
+.over { color: var(--red); font-weight: 600; }
+td.actions { display: flex; gap: 6px; justify-content: flex-end; }
+td.actions button { padding: 6px 10px; font-size: 13px; }
+form { margin: 28px 0 60px; padding: 20px; background: white; border: 1px solid var(--line); border-radius: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+form h3 { grid-column: 1 / -1; font-size: 16px; }
+form label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); min-width: 0; }
+form input, form select { width: 100%; color: var(--ink); }
+.buttons { display: flex; gap: 8px; }
