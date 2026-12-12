@@ -10,10 +10,10 @@ const PAGES = [
   { href: '/employees/', label: 'Employees' },
   { href: '/catalogue/', label: 'Benefits catalogue' },
   { href: '/plans/', label: 'Benefit plans' },
+  { href: '/payroll/', label: 'Payroll' },
   { href: '/savings/', label: 'Savings & budgets' },
   // Not built yet: add them when the page exists.
   // { href: '/spending/', label: 'Spending' },
-  // { href: '/payroll/', label: 'Payroll' },
 ];
 
 (function addShell() {

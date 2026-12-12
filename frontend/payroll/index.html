@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payroll · FlexPay</title>
+  <link rel="stylesheet" href="/common.css">
+  <link rel="stylesheet" href="./payroll.css">
+  <script src="/shell.js" defer></script>
+  <script type="module" src="./payroll.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <div class="brand">FlexPay</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="heading">
+      <h1>Payroll</h1>
+      <p class="muted">Each payslip takes the employee's salary from Employees and their benefit
+        plan from Benefit plans, and keeps them as they were that month. Only the tax-free part
+        of the plan lowers the income tax.</p>
+    </div>
+
+    <p id="status" class="status" role="status">Loading…</p>
+
+    <section id="breakdown" hidden aria-labelledby="breakdownTitle">
+      <h2 id="breakdownTitle">Payslip</h2>
+      <div class="cards">
+        <div class="card"><div class="label">Gross salary</div><div class="value" id="bGross"></div></div>
+        <div class="card"><div class="label">Paid as benefits</div><div class="value" id="bBenefits"></div></div>
+        <div class="card"><div class="label">Taxable base</div><div class="value" id="bBase"></div></div>
+        <div class="card"><div class="label">Income tax (IRPF)</div><div class="value" id="bTax"></div></div>
+        <div class="card hero"><div class="label">Net pay</div><div class="value" id="bNet"></div></div>
+      </div>
+      <p class="muted explain" id="bExplain"></p>
+    </section>
+
+    <div class="line">
+      <h2>Payslips</h2>
+      <div class="filters">
+        <label>Employee <select id="filterEmployee"><option value="">All</option></select></label>
+        <label>Month <input id="filterMonth" type="month"></label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="table" hidden>
+        <thead><tr>
+          <th>ID</th><th>Employee</th><th>Month</th>
+          <th class="num">Gross a month</th><th class="num">Benefits</th>
+          <th class="num">Tax-free</th><th class="num">Taxable base</th>
+          <th class="num">Income tax</th><th class="num">Net pay</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="muted" hidden>No payslips yet. Make the first one below.</p>
+
+    <form id="form" class="panel">
+      <h3 id="formTitle">Make a payslip</h3>
+      <label>Employee <select id="employee" required></select></label>
+      <label>Month <input id="month" type="month" required></label>
+      <div class="buttons">
+        <button type="submit" class="primary" id="save">Make payslip</button>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+      <p class="muted hint" id="formHint">The salary and the benefit plan are taken as they are now.</p>
+    </form>
+    <noscript>Enable JavaScript to use this page.</noscript>
+  </main>
+</body>
+</html>
