@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benefits catalogue · FlexPay</title>
+  <link rel="stylesheet" href="/common.css">
+  <script src="/shell.js" defer></script>
+  <script type="module" src="./catalogue.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <div class="brand">FlexPay</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="heading">
+      <h1>Benefits catalogue</h1>
+      <p class="muted">The benefits the company offers, from which provider and at what
+        monthly price, and how much of that price is tax free under the Spanish limits.</p>
+    </div>
+
+    <p id="status" class="status" role="status">Loading the catalogue…</p>
+
+    <div class="line">
+      <h2>Benefits offered</h2>
+      <label class="muted">Benefit
+        <select id="filter"><option value="">All</option></select>
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table id="table" hidden>
+        <thead><tr>
+          <th>ID</th><th>Benefit</th><th>Provider</th>
+          <th class="num">Monthly price</th><th class="num">Tax-free limit a month</th>
+          <th class="num">Tax free</th><th class="num">Taxable</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="muted" hidden>No benefits in the catalogue yet. Add the first one below.</p>
+
+    <form id="form" class="panel">
+      <h3 id="formTitle">Add a benefit</h3>
+      <label>Benefit <select id="benefit" required></select></label>
+      <label>Provider <input id="provider" required maxlength="100"></label>
+      <label>Monthly price (€)
+        <input id="price" type="number" min="0.01" step="0.01" required>
+      </label>
+      <div class="buttons">
+        <button type="submit" class="primary" id="save">Add benefit</button>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+    </form>
+
+    <h2>Tax split calculator</h2>
+    <p class="muted">How much of any monthly amount of a benefit is tax free and how much is
+      taxed as salary.</p>
+    <form id="splitForm" class="panel" style="margin-bottom:40px">
+      <label>Benefit <select id="splitBenefit" required></select></label>
+      <label>Amount a month (€)
+        <input id="splitAmount" type="number" min="0" step="0.01" required>
+      </label>
+      <div class="buttons">
+        <button type="submit" class="primary">Calculate</button>
+      </div>
+      <p id="splitResult" role="status" style="grid-column:1 / -1" hidden></p>
+    </form>
+    <noscript>Enable JavaScript to use this page.</noscript>
+  </main>
+</body>
+</html>
