@@ -176,7 +176,7 @@ Compose the web service must send `/api/` to the API container.
         index.html  dashboard.js   the dashboard (the cross-module feature)
         shell.js    shell.css      the navigation bar of every page
         common.css                 the shared look of the dashboard and Savings pages
-        employees/  plans/  savings/  ...   one page per module
+        employees/  plans/  savings/  spending/  ...   one page per module
 
 **Adding your page to the navigation** (owner: Nicolas, frontend shell and dashboard):
 add one line to `PAGES` in `frontend/shell.js`, and load the shell in your page's `<head>`:
@@ -199,6 +199,12 @@ department's benefit budget against what its plans add up to.
 | `POST/GET /api/savings/budgets/`, `PUT/DELETE /api/savings/budgets/{id}` | the yearly benefit budget of each department (one per department and year) |
 | `GET /api/savings/dashboard` | the dashboard above |
 
+**Benefit spending** (`/spending/`, module 4):
+
+| Endpoint | What it does |
+|---|---|
+| `POST/GET /api/spending/`, `GET/PUT/DELETE /api/spending/{id}` | purchases paid with a benefit; the employee must exist in Employees. The list can be filtered by `employee_id`, `benefit` and `year` |
+| `GET /api/spending/employees/{employee_id}/split?year=YYYY` | the calculated result: what the employee spent, month by month, split into tax-free and taxable. A benefit is tax free up to its monthly limit while its yearly limit lasts (transport: €136.36 a month, €1,500 a year) |
 
 ## Project board
 
