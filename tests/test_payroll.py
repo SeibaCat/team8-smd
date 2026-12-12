@@ -111,3 +111,68 @@ def test_invalid_data_is_422(client, change):
 
     assert response.status_code == 422
     assert client.get("/api/payroll/").json() == []
+
+
+def test_read_one_payslip(client):
+    client.post("/api/payroll/", json=ANA)
+
+    response = client.get("/api/payroll/1")
+
+    assert response.status_code == 200
+    assert response.json() == ANA | ANA_PAY | {"id": 1}
+
+
+def test_update_a_payslip_recalculates_the_pay(client):
+    client.post("/api/payroll/", json=LUIS)
+
+    response = client.put("/api/payroll/1", json=ANA)
+
+    assert response.status_code == 200
+    assert response.json() == ANA | ANA_PAY | {"id": 1}
+    assert client.get("/api/payroll/").json() == [ANA | ANA_PAY | {"id": 1}]
+
+
+def test_update_onto_a_month_already_paid_is_409(client):
+    client.post("/api/payroll/", json=ANA)
+    client.post("/api/payroll/", json=LUIS)
+
+    response = client.put("/api/payroll/2", json=ANA)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "employee 1 already has a payslip for 2026-03"
+    assert client.get("/api/payroll/2").json() == LUIS | LUIS_PAY | {"id": 2}
+
+
+def test_update_with_invalid_data_is_422(client):
+    client.post("/api/payroll/", json=ANA)
+
+    response = client.put("/api/payroll/1", json=ANA | {"month": "2026-13"})
+
+    assert response.status_code == 422
+    assert client.get("/api/payroll/1").json() == ANA | ANA_PAY | {"id": 1}
+
+
+def test_delete_a_payslip(client):
+    client.post("/api/payroll/", json=ANA)
+
+    response = client.delete("/api/payroll/1")
+
+    assert response.status_code == 204
+    assert client.get("/api/payroll/1").status_code == 404
+    assert client.get("/api/payroll/").json() == []
+
+
+@pytest.mark.parametrize(
+    ("method", "body"), [("GET", None), ("PUT", ANA), ("DELETE", None)]
+)
+def test_a_payslip_that_does_not_exist_is_404(client, method, body):
+    response = client.request(method, "/api/payroll/99", json=body)
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("payslip_id", ["0", "99999999999999999999"])
+def test_an_invalid_payslip_id_is_422(client, payslip_id):
+    response = client.get(f"/api/payroll/{payslip_id}")
+
+    assert response.status_code == 422
