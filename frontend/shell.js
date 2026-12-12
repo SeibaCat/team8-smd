@@ -8,10 +8,10 @@
 const PAGES = [
   { href: '/', label: 'Dashboard' },
   { href: '/employees/', label: 'Employees' },
+  { href: '/catalogue/', label: 'Benefits catalogue' },
   { href: '/plans/', label: 'Benefit plans' },
   { href: '/savings/', label: 'Savings & budgets' },
   // Not built yet: add them when the page exists.
-  // { href: '/catalogue/', label: 'Benefits catalogue' },
   // { href: '/spending/', label: 'Spending' },
   // { href: '/payroll/', label: 'Payroll' },
 ];

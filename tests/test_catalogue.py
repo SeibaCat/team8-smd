@@ -20,11 +20,18 @@ HEALTH = {"benefit": "health", "provider": "Sanitas", "monthly_price": "45.00"}
 SAMPLE_DATA = Path(__file__).parent.parent / "data" / "catalogue.csv"
 
 
+def stored(benefit: dict, id: int) -> dict:
+    """What the API returns for a benefit sent as ``benefit`` and stored with
+    this id: the same data, the id and the tax split of its monthly price."""
+    split = split_amount(benefit["benefit"], Decimal(benefit["monthly_price"]))
+    return benefit | {"id": id, "tax_split": split.model_dump(mode="json")}
+
+
 def test_create_a_benefit_stores_exact_cents(client, session):
     response = client.post("/api/catalogue/", json=HEALTH)
 
     assert response.status_code == 201
-    assert response.json() == HEALTH | {"id": 1}
+    assert response.json() == stored(HEALTH, 1)
 
     with Session(session.get_bind()) as fresh_session:
         assert fresh_session.get(CatalogueBenefit, 1).monthly_price == Decimal("45.00")
@@ -42,7 +49,7 @@ def test_list_reads_what_was_created(client):
     response = client.get("/api/catalogue/")
 
     assert response.status_code == 200
-    assert response.json() == [MEAL | {"id": 1}, HEALTH | {"id": 2}]
+    assert response.json() == [stored(MEAL, 1), stored(HEALTH, 2)]
 
 
 def test_list_filters_by_benefit(client):
@@ -51,7 +58,7 @@ def test_list_filters_by_benefit(client):
 
     response = client.get("/api/catalogue/", params={"benefit": "health"})
 
-    assert response.json() == [HEALTH | {"id": 2}]
+    assert response.json() == [stored(HEALTH, 2)]
 
 
 @pytest.mark.parametrize(
@@ -134,7 +141,7 @@ def test_read_one_benefit(client):
     response = client.get("/api/catalogue/2")
 
     assert response.status_code == 200
-    assert response.json() == HEALTH | {"id": 2}
+    assert response.json() == stored(HEALTH, 2)
 
 
 def test_update_a_benefit(client):
@@ -144,8 +151,8 @@ def test_update_a_benefit(client):
     response = client.put("/api/catalogue/1", json=new_data)
 
     assert response.status_code == 200
-    assert response.json() == new_data | {"id": 1}
-    assert client.get("/api/catalogue/1").json() == new_data | {"id": 1}
+    assert response.json() == stored(new_data, 1)
+    assert client.get("/api/catalogue/1").json() == stored(new_data, 1)
 
 
 def test_invalid_update_is_refused(client):
@@ -154,7 +161,7 @@ def test_invalid_update_is_refused(client):
     response = client.put("/api/catalogue/1", json=MEAL | {"monthly_price": "0.00"})
 
     assert response.status_code == 422
-    assert client.get("/api/catalogue/1").json() == MEAL | {"id": 1}
+    assert client.get("/api/catalogue/1").json() == stored(MEAL, 1)
 
 
 def test_delete_a_benefit(client):
@@ -164,7 +171,7 @@ def test_delete_a_benefit(client):
     response = client.delete("/api/catalogue/1")
 
     assert response.status_code == 204
-    assert client.get("/api/catalogue/").json() == [HEALTH | {"id": 2}]
+    assert client.get("/api/catalogue/").json() == [stored(HEALTH, 2)]
     assert client.get("/api/catalogue/1").status_code == 404
 
 
@@ -194,3 +201,35 @@ def test_tax_split_is_not_read_as_an_id(client):
     )
 
     assert response.status_code == 200
+
+
+def test_each_benefit_comes_with_its_tax_split(client):
+    client.post("/api/catalogue/", json=HEALTH)
+    client.post("/api/catalogue/", json=MEAL)
+
+    benefits = client.get("/api/catalogue/").json()
+
+    assert [b["tax_split"] for b in benefits] == [
+        {
+            "benefit": "health",
+            "amount": "45.00",
+            "monthly_limit": "41.67",
+            "tax_free": "41.67",
+            "taxable": "3.33",
+        },
+        {
+            "benefit": "meal",
+            "amount": "220.00",
+            "monthly_limit": "220.00",
+            "tax_free": "220.00",
+            "taxable": "0.00",
+        },
+    ]
+
+
+def test_tax_split_follows_an_update(client):
+    client.post("/api/catalogue/", json=MEAL)
+
+    response = client.put("/api/catalogue/1", json=MEAL | {"monthly_price": "250.00"})
+
+    assert response.json()["tax_split"]["taxable"] == "30.00"
