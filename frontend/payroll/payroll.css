@@ -1,0 +1,7 @@
+/* Only what the Payroll page adds to /common.css. */
+.filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.filters label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.explain { margin-top: 12px; }
+form.panel .hint { grid-column: 1 / -1; font-size: 13px; }
+tr.selected td { background: #eef7f3; }
+main { padding-bottom: 40px; }

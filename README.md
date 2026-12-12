@@ -231,6 +231,14 @@ department's benefit budget against what its plans add up to.
 | `POST/GET /api/savings/budgets/`, `PUT/DELETE /api/savings/budgets/{id}` | the yearly benefit budget of each department (one per department and year) |
 | `GET /api/savings/dashboard` | the dashboard above |
 
+**Payroll** (`/payroll/`, module 5): make a payslip by choosing an employee and a month.
+The page lists the payslips, filtered by employee or month, and shows how each one is
+calculated: gross salary, what is paid as benefits, taxable base, income tax and net pay.
+
+| Endpoint | What it does |
+|---|---|
+| `POST/GET /api/payroll/`, `GET/PUT/DELETE /api/payroll/{id}` | payslips: the client sends only `employee_id` and `month`; the salary comes from Employees and the plan's total and tax-free part from Benefit plans, as they are when the payslip is made or updated (422 if the employee doesn't exist or the plan is over the 30 % cap, 409 for a second payslip in the same month) |
+
 
 ## Project board
 
