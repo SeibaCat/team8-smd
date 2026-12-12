@@ -119,6 +119,21 @@ def test_a_plan_over_the_30_percent_cap_is_422(client):
     assert client.get("/api/payroll/").json() == []
 
 
+def test_the_cap_message_gives_a_monthly_amount_that_is_allowed(client):
+    # 30 % of 30,000.20 is 9,000.06 a year: 750.005 a month, so 750.00 is the
+    # most allowed and 750.01 is over the cap.
+    client.post("/api/employees/", json=ANA | {"gross_annual_salary": "30000.20"})
+    client.post(
+        "/api/plans/",
+        json={"employee_id": 3, "benefit": "meal", "monthly_amount": "750.01"},
+    )
+
+    response = client.post("/api/payroll/", json={"employee_id": 3, "month": "2026-03"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"].endswith("750.01 a month, at most 750.00")
+
+
 def test_a_payslip_keeps_the_salary_and_plan_of_its_month(client, session):
     client.post("/api/payroll/", json=ANA_MARCH)
 
