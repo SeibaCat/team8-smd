@@ -61,12 +61,12 @@ function button(label, onclick, className = '') {
 
 async function load() {
   const filter = $('filter').value;
+  // One request: every benefit comes with the tax split of its price.
   const benefits = await api('/' + (filter ? '?benefit=' + filter : ''));
-  const splits = await Promise.all(benefits.map(b => taxSplit(b.benefit, b.monthly_price)));
 
   $('rows').replaceChildren();
-  benefits.forEach((b, i) => {
-    const split = splits[i];
+  benefits.forEach(b => {
+    const split = b.tax_split;
     const row = $('rows').insertRow();
     cell(row, b.id);
     cell(row, BENEFITS[b.benefit]);
