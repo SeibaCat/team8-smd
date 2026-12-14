@@ -150,6 +150,9 @@ jobs:
               --output none
           fi
 
+      # The GHCR packages are public, so the apps pull them without registry
+      # credentials. az accepts --registry-server without a username and password
+      # only for Azure Container Registry, so it is not passed here.
       - name: Create or update the API Container App
         shell: bash
         env:
@@ -162,11 +165,6 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             > /dev/null 2>&1
           then
-            az containerapp registry set \
-              --name "$API_APP" \
-              --resource-group "$RESOURCE_GROUP" \
-              --server ghcr.io
-
             az containerapp secret set \
               --name "$API_APP" \
               --resource-group "$RESOURCE_GROUP" \
@@ -194,7 +192,6 @@ jobs:
               --resource-group "$RESOURCE_GROUP" \
               --environment "$CONTAINERAPPS_ENVIRONMENT" \
               --image "$API_IMAGE" \
-              --registry-server ghcr.io \
               --ingress external \
               --target-port 8000 \
               --transport auto \
@@ -254,11 +251,6 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             > /dev/null 2>&1
           then
-            az containerapp registry set \
-              --name "$WEB_APP" \
-              --resource-group "$RESOURCE_GROUP" \
-              --server ghcr.io
-
             az containerapp update \
               --name "$WEB_APP" \
               --resource-group "$RESOURCE_GROUP" \
@@ -281,7 +273,6 @@ jobs:
               --resource-group "$RESOURCE_GROUP" \
               --environment "$CONTAINERAPPS_ENVIRONMENT" \
               --image "$WEB_IMAGE" \
-              --registry-server ghcr.io \
               --ingress external \
               --target-port 80 \
               --transport auto \
