@@ -122,14 +122,14 @@ flowchart LR
     browser["Browser"]
 
     subgraph compose["Docker Compose"]
-        web["web<br/>nginx 1.29<br/>serves frontend/<br/>port 8080"]
+        web["web<br/>nginx 1.29 image<br/>built from Dockerfile.web<br/>port 8080"]
         api["api<br/>FastAPI, Python 3.12<br/>port 8000"]
         db[("db<br/>PostgreSQL 18<br/>volume pgdata")]
     end
 
     browser -->|"pages: /, /employees/, /plans/ ..."| web
     browser -->|"/api/..."| web
-    web -->|"/api/, /docs"| api
+    web -->|"/api/, /docs (API_UPSTREAM)"| api
     api -->|"SQLAlchemy"| db
 
     subgraph routers["API routers, one per module"]
@@ -146,8 +146,8 @@ flowchart LR
 
 | Part | What it does |
 |---|---|
-| `web` | nginx: serves one page per module from `frontend/` and sends `/api/` and `/docs` to the API |
-| `api` | the FastAPI application: one router per module, all in one app; `/api/health` is used for health checks |
+| `web` | an nginx image built from `Dockerfile.web`: it contains the pages of `frontend/` and sends `/api/` and `/docs` to the API at the address in `API_UPSTREAM` (`http://api:8000` in Compose) |
+| `api` | the FastAPI application: one router per module, all in one app; `/api/health` is used for health checks; the database is chosen by `DATABASE_URL`: SQLite (local), PostgreSQL (Compose) or Azure SQL Database (`mssql+pyodbc`) |
 | `db` | one PostgreSQL database shared by all modules; its data survives `docker compose down` |
 
 ## Run everything with Docker
@@ -156,11 +156,11 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose
 (Docker Desktop, or Docker Engine on Linux). From a fresh clone:
 
     cp .env.example .env         # once; then choose a password in .env
-    docker compose up --build    # builds the API image and starts the three services
+    docker compose up --build    # builds the API and web images and starts the three services
 
 | Service | What it is | Address |
 |---|---|---|
-| `web` | nginx: the pages of `frontend/`, and `/api/` sent to the API | <http://localhost:8080> |
+| `web` | an nginx image built from `Dockerfile.web`: the pages of `frontend/`, and `/api/` sent to the API | <http://localhost:8080> |
 | `api` | the FastAPI application, built from the `Dockerfile` | <http://localhost:8000/docs> |
 | `db` | PostgreSQL 18; its data is kept in the volume `pgdata` | only inside Compose |
 
@@ -169,15 +169,72 @@ The pages and the API share one address (`localhost:8080`), so the pages call
 ready, creates the tables that don't exist yet, and the web service waits until
 the API answers `/api/health`.
 
-- `docker compose up --build` again after changing Python code or dependencies;
-  a change in `frontend/` only needs a reload of the page.
+- `docker compose up --build` again after changing Python code, dependencies, `nginx.conf` or anything in `frontend/`: the pages are copied into the web image, so a change in `frontend/` is not seen until the image is rebuilt.
 - `docker compose down` stops everything and keeps the data;
   `docker compose down -v` also deletes the database.
 - `docker compose logs -f api` shows the API's log.
 
-Settings come from environment variables (`src/flexpay/config.py`). Compose sets
-`DATABASE_URL` to PostgreSQL; without Docker it is a SQLite file. Secrets, like
-`POSTGRES_PASSWORD`, live only in `.env`, which is never committed.
+Settings come from environment variables (`src/flexpay/config.py`). Compose sets `DATABASE_URL` to PostgreSQL and `API_UPSTREAM` (the address nginx sends `/api/` to) to `http://api:8000`; without Docker `DATABASE_URL` is a SQLite file, and for Azure SQL it is a `mssql+pyodbc` URL. Secrets, like `POSTGRES_PASSWORD`, live only in `.env`, which is never committed; the Azure values live in the GitHub Actions secrets of the repository.
+
+## Deployment on Azure
+
+FlexPay is deployed in the Azure resource group `rg-smd-g8` (West Europe). The database is Azure SQL and already exists. The API and the web service are planned as two Container Apps, each with its own public address; the images are built by GitHub Actions and pulled from the GitHub Container Registry. The diagram below shows the target, and the tables say what exists today.
+
+```mermaid
+flowchart LR
+    user["Browser"] --> web 
+
+    subgraph azure["Azure: resource group rg-smd-g8 (West Europe)"]
+            subgraph env["Container Apps environment (planned)"]
+            web["web Container App<br/>nginx image, public address"]
+            api["api Container App<br/>FastAPI image, public address"]
+        end
+        db[("Azure SQL Database flexpay<br/>free serverless")]
+        id["Managed identity smd-g8-github"]
+    end
+
+    web -->|"/api/ (API_UPSTREAM)"| api
+    api -->|"mssql+pyodbc, ODBC Driver 18"| db
+
+    repo["GitHub repository"] --> actions["GitHub Actions"]
+    actions -->|"build and push the images"| ghcr["GitHub Container Registry<br/>ghcr.io/seibacat/team8-smd-api and -web"]
+    actions -->|"OIDC login"| id
+    ghcr -.->|"images"| web
+    ghcr -.->|"images"| api
+```
+
+### Resources
+
+Status on 14 December, 14:36: the resource group, the SQL server, the SQL database and the managed identity exist. The Container Apps environment and the two Container Apps are planned and not created yet; their names and addresses are filled in when they exist.
+
+| Resource | Name | What it does | Status |
+|---|---|---|---|
+| Resource group | `rg-smd-g8` | holds everything below | exists |
+| SQL server | `sql-flexpay-g8-18166e9d` | the logical server of the database | exists |
+| SQL database | `flexpay` | the database of the API | exists |
+| Managed identity | `smd-g8-github` | lets GitHub Actions sign in to Azure without a password (OIDC, for the branch `main`) | exists |
+| Container Apps environment | to be named | runs the two Container Apps | planned |
+| Container App `api` | to be named | the FastAPI image, with a public address | planned |
+| Container App `web` | to be named | the nginx image, with a public address | planned |
+
+### How it is deployed
+
+- **Images:** the workflow `publish-images.yml` builds the API image (`Dockerfile`) and the web image (`Dockerfile.web`) and pushes them to `ghcr.io/seibacat/team8-smd-api` and `ghcr.io/seibacat/team8-smd-web`. Status: the workflow is written in a branch and not merged yet.
+- **Web to API:** the web image reads the address of the API from the variable `API_UPSTREAM`. In the web Container App it is planned to be the address of the API Container App.
+- **Database:** the API chooses its database from `DATABASE_URL`; in Azure it is a `mssql+pyodbc` URL to the database above.
+- **Secrets:** no secret is in the repository. The repository has the GitHub Actions secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_SQL_DATABASE_URL`. The plan is to keep the connection string as a Container App secret.
+- **Database pauses:** the database is serverless and pauses when nobody uses it, so the first request after a pause is slow. Open a page a few minutes before a demo.
+
+### Cost
+
+We could not read the real cost of the resource group in the Azure portal: Cost analysis returns "Customer does not have the privilege to see the cost", because the subscription belongs to the university. The costs below come from the configuration of each resource, not from an invoice.
+
+| Resource | Cost |
+|---|---|
+| Azure SQL Database `flexpay` | Free offer, General Purpose serverless (Gen5, 2 vCores). €0 within the free monthly vCore seconds (98,505 remaining on 14 December, 13:54). Overage billing is disabled, so there are no extra charges. |
+| Managed identity `smd-g8-github` | no extra cost, according to the Microsoft Learn page on managed identities |
+| Container Apps (`api`, `web`) | not created yet; the estimate is added when the size and the minimum number of replicas are set |
+| GitHub Container Registry | no charge for container images at the moment, according to the GitHub Docs page on billing for GitHub Packages; the packages are not published yet, so their visibility is not set |
 
 ## How to run the API without Docker
 
@@ -214,9 +271,11 @@ Before opening a pull request:
     tests/
         conftest.py      fixtures: an empty database in memory, an API client on it
         test_<module>.py the tests of each module
-    Dockerfile           the image of the API (Eric)
+    Dockerfile           the image of the API, with the ODBC driver for Azure SQL (Eric, Leo)
+    Dockerfile.web       the image of the web service: the pages and nginx.conf (Leo)
     compose.yaml         the services web, api and db (Eric)
-    nginx.conf           the web service: pages, and /api/ sent to the API (Eric)
+    nginx.conf           template of the web service: pages, and /api/ sent to API_UPSTREAM (Eric)
+    .github/workflows/   ci.yml (ruff and tests), azure-oidc-smoke.yml (Azure login test)
 
 ### Adding your module
 
@@ -286,4 +345,4 @@ calculated: gross salary, what is paid as benefits, taxable base, income tax and
 
 ## Project board
 
-Tasks are GitHub issues on the [Team 8 board](https://github.com/users/SeibaCat/projects/1), one issue per module with each being assigned to its owner.
+Tasks are GitHub issues on the [Team 8 board](https://github.com/users/SeibaCat/projects/1), one issue per module with each being assigned to its owner. The board has the columns Todo, In Progress and Done: an issue moves to In Progress when its branch is opened and to Done when its pull request is merged. Each milestone also has an issue with the checklist of what is left, for example the Milestone 4 issue for the Azure deployment.
