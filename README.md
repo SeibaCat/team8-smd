@@ -178,16 +178,22 @@ Settings come from environment variables (`src/flexpay/config.py`). Compose sets
 
 ## Deployment on Azure
 
-FlexPay is deployed in the Azure resource group `rg-smd-g8` (West Europe). The database is Azure SQL and already exists. The API and the web service are planned as two Container Apps, each with its own public address; the images are built by GitHub Actions and pulled from the GitHub Container Registry. The diagram below shows the target, and the tables say what exists today.
+FlexPay runs in the Azure resource group `rg-smd-g8` (West Europe) as two Container Apps, each with its own public address, and an Azure SQL database. The images are built by GitHub Actions and pulled from the GitHub Container Registry.
+
+| What | Address |
+|---|---|
+| Frontend | <https://flexpay-g8-web.wittycliff-bf941df2.westeurope.azurecontainerapps.io> |
+| API documentation | <https://flexpay-g8-api.wittycliff-bf941df2.westeurope.azurecontainerapps.io/docs> |
+| API health check | <https://flexpay-g8-api.wittycliff-bf941df2.westeurope.azurecontainerapps.io/api/health> |
 
 ```mermaid
 flowchart LR
-    user["Browser"] --> web 
+    user["Browser"] --> web
 
     subgraph azure["Azure: resource group rg-smd-g8 (West Europe)"]
-            subgraph env["Container Apps environment (planned)"]
-            web["web Container App<br/>nginx image, public address"]
-            api["api Container App<br/>FastAPI image, public address"]
+        subgraph env["Container Apps environment flexpay-g8-env"]
+            web["flexpay-g8-web<br/>nginx image, public address"]
+            api["flexpay-g8-api<br/>FastAPI image, public address"]
         end
         db[("Azure SQL Database flexpay<br/>free serverless")]
         id["Managed identity smd-g8-github"]
@@ -205,25 +211,30 @@ flowchart LR
 
 ### Resources
 
-Status on 14 December, 14:36: the resource group, the SQL server, the SQL database and the managed identity exist. The Container Apps environment and the two Container Apps are planned and not created yet; their names and addresses are filled in when they exist.
+The deployment is live since 14 December 2026.
 
-| Resource | Name | What it does | Status |
-|---|---|---|---|
-| Resource group | `rg-smd-g8` | holds everything below | exists |
-| SQL server | `sql-flexpay-g8-18166e9d` | the logical server of the database | exists |
-| SQL database | `flexpay` | the database of the API | exists |
-| Managed identity | `smd-g8-github` | lets GitHub Actions sign in to Azure without a password (OIDC, for the branch `main`) | exists |
-| Container Apps environment | to be named | runs the two Container Apps | planned |
-| Container App `api` | to be named | the FastAPI image, with a public address | planned |
-| Container App `web` | to be named | the nginx image, with a public address | planned |
+| Resource | Name | What it does |
+|---|---|---|
+| Resource group | `rg-smd-g8` | holds everything below |
+| SQL server | `sql-flexpay-g8-18166e9d` | the logical server of the database |
+| SQL database | `flexpay` | the database of the API |
+| Managed identity | `smd-g8-github` | lets GitHub Actions sign in to Azure without a password (OIDC, for the branch `main`) |
+| Container Apps environment | `flexpay-g8-env` | runs the two Container Apps |
+| Container App | `flexpay-g8-api` | the FastAPI image, port 8000, with a public address |
+| Container App | `flexpay-g8-web` | the nginx image, port 80, with a public address |
+
+Each Container App has 0.25 vCPU and 0.5 GiB of memory, and between 0 and 1 replicas.
 
 ### How it is deployed
 
-- **Images:** the workflow `publish-images.yml` builds the API image (`Dockerfile`) and the web image (`Dockerfile.web`) and pushes them to `ghcr.io/seibacat/team8-smd-api` and `ghcr.io/seibacat/team8-smd-web`. Status: the workflow is written in a branch and not merged yet.
-- **Web to API:** the web image reads the address of the API from the variable `API_UPSTREAM`. In the web Container App it is planned to be the address of the API Container App.
+- **Images:** when the code changes on `main`, the workflow `publish-images.yml` builds the API image (`Dockerfile`) and the web image (`Dockerfile.web`) and pushes them to `ghcr.io/seibacat/team8-smd-api` and `ghcr.io/seibacat/team8-smd-web`, with the tags `latest` and `sha-<commit>`. Both packages are public.
+- **Deployment:** the workflow `deploy-azure.yml` is started by hand (Actions, "Deploy FlexPay to Azure Container Apps", "Run workflow") with the full commit SHA of the published images and the confirmation `DEPLOY`. It creates or updates the two Container Apps, waits until both answer, and then tests Employees → Benefit plans → Payroll through the public frontend with temporary data, which it deletes. A merge to `main` publishes images but doesn't deploy them.
+- **First deployment:** Azure needed more than 20 minutes to create the environment, and the workflow failed with `ManagedEnvironmentNotProvisioned` until it was ready. If that happens, wait and run the workflow again with the same SHA: it continues with what already exists.
+- **Web to API:** the web image reads the address of the API from the variable `API_UPSTREAM`. In Azure it is `http://flexpay-g8-api`, the name of the API Container App inside the environment.
 - **Database:** the API chooses its database from `DATABASE_URL`; in Azure it is a `mssql+pyodbc` URL to the database above.
-- **Secrets:** no secret is in the repository. The repository has the GitHub Actions secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_SQL_DATABASE_URL`. The plan is to keep the connection string as a Container App secret.
-- **Database pauses:** the database is serverless and pauses when nobody uses it, so the first request after a pause is slow. Open a page a few minutes before a demo.
+- **Secrets:** no secret is in the repository. The repository has the GitHub Actions secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_SQL_DATABASE_URL`. The connection string is kept as the secret `database-url` of the API Container App.
+- **Database access:** the firewall of the SQL server lets in connections from Azure services (rule `AllowAllWindowsAzureIps`), also from other customers of Azure, so the password is what protects the database. A production system would use a private network.
+- **Cold start:** the Container Apps scale to zero and the serverless database pauses when nobody uses them, so the first request after a pause is slow. Open a page a few minutes before a demo.
 
 ### Cost
 
@@ -233,8 +244,15 @@ We could not read the real cost of the resource group in the Azure portal: Cost 
 |---|---|
 | Azure SQL Database `flexpay` | Free offer, General Purpose serverless (Gen5, 2 vCores). €0 within the free monthly vCore seconds (98,505 remaining on 14 December, 13:54). Overage billing is disabled, so there are no extra charges. |
 | Managed identity `smd-g8-github` | no extra cost, according to the Microsoft Learn page on managed identities |
-| Container Apps (`api`, `web`) | not created yet; the estimate is added when the size and the minimum number of replicas are set |
-| GitHub Container Registry | no charge for container images at the moment, according to the GitHub Docs page on billing for GitHub Packages; the packages are not published yet, so their visibility is not set |
+| Container Apps (`flexpay-g8-api`, `flexpay-g8-web`) | Consumption plan: no usage charge while an app is scaled to zero. Each month the [free grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) covers 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests: about 100 hours with both apps running. The grant is per subscription, so it is shared with whatever else runs in the university's subscription. |
+| GitHub Container Registry | no charge for container images at the moment, according to the GitHub Docs page on billing for GitHub Packages. Both packages are public. |
+
+### Cleanup after the course
+
+1. Delete the two Container Apps and the environment `flexpay-g8-env`.
+2. Delete the firewall rule `AllowAllWindowsAzureIps`, and then the database and the SQL server.
+3. Delete the managed identity `smd-g8-github` and the Azure secrets and variables of the repository.
+4. Delete the two packages from the GitHub Container Registry.
 
 ## How to run the API without Docker
 
@@ -275,7 +293,8 @@ Before opening a pull request:
     Dockerfile.web       the image of the web service: the pages and nginx.conf (Leo)
     compose.yaml         the services web, api and db (Eric)
     nginx.conf           template of the web service: pages, and /api/ sent to API_UPSTREAM (Eric)
-    .github/workflows/   ci.yml (ruff and tests), azure-oidc-smoke.yml (Azure login test)
+    .github/workflows/   ci.yml (ruff and tests), publish-images.yml (container images),
+                         deploy-azure.yml (Azure deployment), azure-oidc-smoke.yml (Azure login test)
 
 ### Adding your module
 
