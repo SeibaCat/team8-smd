@@ -1,0 +1,82 @@
+name: Build and publish container images
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - Dockerfile.web
+      - pyproject.toml
+      - uv.lock
+      - nginx.conf
+      - "src/**"
+      - "frontend/**"
+      - ".github/workflows/publish-images.yml"
+
+  push:
+    branches:
+      - main
+    paths:
+      - Dockerfile
+      - Dockerfile.web
+      - pyproject.toml
+      - uv.lock
+      - nginx.conf
+      - "src/**"
+      - "frontend/**"
+      - ".github/workflows/publish-images.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.component }} image
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            dockerfile: Dockerfile
+            image: ghcr.io/seibacat/team8-smd-api
+
+          - component: web
+            dockerfile: Dockerfile.web
+            image: ghcr.io/seibacat/team8-smd-web
+
+    steps:
+      - name: Download the code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to GitHub Container Registry
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and optionally publish the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          tags: |
+            ${{ matrix.image }}:latest
+            ${{ matrix.image }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
