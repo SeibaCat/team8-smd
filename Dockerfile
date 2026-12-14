@@ -10,6 +10,22 @@ ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Azure SQL Database uses Microsoft ODBC Driver 18 through pyodbc. The base
+# image is Debian 13 (trixie), which Microsoft supports for Driver 18.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        libgssapi-krb5-2 \
+        unixodbc \
+    && curl -fsSLo /tmp/packages-microsoft-prod.deb \
+        https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/packages-microsoft-prod.deb \
+    && rm /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The dependencies first: this layer is rebuilt only when pyproject.toml or uv.lock change.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
