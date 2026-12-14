@@ -14,6 +14,8 @@ nobody creates another engine:
       def list_items(session: SessionDep) -> list[ItemOut]: ...
 """
 
+import logging
+import time
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Annotated
@@ -24,6 +26,12 @@ from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import TypeDecorator
 
 from flexpay.config import DATABASE_URL
+
+logger = logging.getLogger(__name__)
+
+AZURE_SQL_RESUME_ERROR = "40613"
+AZURE_SQL_CONNECT_ATTEMPTS = 12
+AZURE_SQL_RETRY_SECONDS = 5
 
 
 class Base(DeclarativeBase):
@@ -53,6 +61,31 @@ class Money(TypeDecorator):
         return Decimal(value).scaleb(-2)
 
 
+def _connect_with_azure_sql_retry(connect, cargs, cparams):
+    """Open a DBAPI connection, retrying while serverless Azure SQL resumes."""
+    for attempt in range(1, AZURE_SQL_CONNECT_ATTEMPTS + 1):
+        try:
+            return connect(*cargs, **cparams)
+        except Exception as error:
+            is_resume_error = AZURE_SQL_RESUME_ERROR in str(error)
+            final_attempt = attempt == AZURE_SQL_CONNECT_ATTEMPTS
+
+            if not is_resume_error or final_attempt:
+                raise
+
+            logger.warning(
+                "Azure SQL is resuming (%s); retrying connection in %s seconds "
+                "(attempt %s/%s)",
+                AZURE_SQL_RESUME_ERROR,
+                AZURE_SQL_RETRY_SECONDS,
+                attempt,
+                AZURE_SQL_CONNECT_ATTEMPTS,
+            )
+            time.sleep(AZURE_SQL_RETRY_SECONDS)
+
+    raise RuntimeError("unreachable")
+
+
 is_sqlite = DATABASE_URL.startswith("sqlite")
 is_mssql_pyodbc = DATABASE_URL.startswith("mssql+pyodbc")
 
@@ -70,6 +103,19 @@ engine = create_engine(
     connect_args={"check_same_thread": False} if is_sqlite else {},
     pool_pre_ping=True,
 )
+
+if is_mssql_pyodbc:
+
+    @event.listens_for(engine, "do_connect")
+    def retry_azure_sql_connection(dialect, connection_record, cargs, cparams):
+        """Retry new connections while a paused Azure SQL database resumes."""
+        del connection_record
+        return _connect_with_azure_sql_retry(
+            dialect.dbapi.connect,
+            cargs,
+            cparams,
+        )
+
 
 if is_sqlite:
 
