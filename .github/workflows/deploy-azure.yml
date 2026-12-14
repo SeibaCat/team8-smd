@@ -380,13 +380,12 @@ jobs:
             local url="$1"
             local payload="$2"
 
+            # POST creates records, so retrying it could create duplicates.
+            # The workflow has already waited for the public API to become healthy.
             curl \
               --silent \
               --show-error \
               --fail \
-              --retry 5 \
-              --retry-all-errors \
-              --retry-delay 5 \
               --header "Content-Type: application/json" \
               --data "$payload" \
               "$url"
