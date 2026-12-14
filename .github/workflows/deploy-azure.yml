@@ -1,0 +1,350 @@
+name: Deploy FlexPay to Azure Container Apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: Full 40-character commit SHA of the published GHCR images
+        required: true
+        type: string
+      confirmation:
+        description: Select DEPLOY to create or update Azure resources
+        required: true
+        default: DO_NOT_DEPLOY
+        type: choice
+        options:
+          - DO_NOT_DEPLOY
+          - DEPLOY
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-flexpay-azure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirmation == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      LOCATION: ${{ vars.AZURE_LOCATION }}
+      SQL_SERVER: ${{ vars.AZURE_SQL_SERVER }}
+
+      CONTAINERAPPS_ENVIRONMENT: flexpay-g8-env
+      API_APP: flexpay-g8-api
+      WEB_APP: flexpay-g8-web
+
+      IMAGE_SHA: ${{ inputs.image_sha }}
+      API_IMAGE: ghcr.io/seibacat/team8-smd-api:sha-${{ inputs.image_sha }}
+      WEB_IMAGE: ghcr.io/seibacat/team8-smd-web:sha-${{ inputs.image_sha }}
+
+    steps:
+      - name: Validate deployment inputs
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.AZURE_SQL_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$IMAGE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "image_sha must be a full lowercase 40-character Git commit SHA."
+            exit 1
+          fi
+
+          required_values=(
+            "$RESOURCE_GROUP"
+            "$LOCATION"
+            "$SQL_SERVER"
+            "$DATABASE_URL"
+          )
+
+          for value in "${required_values[@]}"; do
+            if [[ -z "$value" ]]; then
+              echo "A required Azure variable or secret is missing."
+              exit 1
+            fi
+          done
+
+      - name: Confirm both public images exist
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Checking API image..."
+          docker manifest inspect "$API_IMAGE" > /dev/null
+
+          echo "Checking frontend image..."
+          docker manifest inspect "$WEB_IMAGE" > /dev/null
+
+          echo "Both public GHCR images are available."
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install the Container Apps extension
+        shell: bash
+        run: |
+          az extension add \
+            --name containerapp \
+            --upgrade \
+            --allow-preview true
+
+      - name: Create the Container Apps environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if az containerapp env show \
+            --name "$CONTAINERAPPS_ENVIRONMENT" \
+            --resource-group "$RESOURCE_GROUP" \
+            > /dev/null 2>&1
+          then
+            echo "Container Apps environment already exists."
+          else
+            az containerapp env create \
+              --name "$CONTAINERAPPS_ENVIRONMENT" \
+              --resource-group "$RESOURCE_GROUP" \
+              --location "$LOCATION" \
+              --logs-destination none \
+              --tags project=FlexPay milestone=M4 team=8
+          fi
+
+      - name: Allow Azure-hosted applications to reach Azure SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Low-cost course configuration: this permits connection attempts
+          # from Azure-hosted resources. SQL credentials are still required.
+          # A production deployment should use private networking instead.
+          RULE_NAME="AllowAllWindowsAzureIps"
+
+          if az sql server firewall-rule show \
+            --resource-group "$RESOURCE_GROUP" \
+            --server "$SQL_SERVER" \
+            --name "$RULE_NAME" \
+            > /dev/null 2>&1
+          then
+            az sql server firewall-rule update \
+              --resource-group "$RESOURCE_GROUP" \
+              --server "$SQL_SERVER" \
+              --name "$RULE_NAME" \
+              --start-ip-address 0.0.0.0 \
+              --end-ip-address 0.0.0.0 \
+              --output none
+          else
+            az sql server firewall-rule create \
+              --resource-group "$RESOURCE_GROUP" \
+              --server "$SQL_SERVER" \
+              --name "$RULE_NAME" \
+              --start-ip-address 0.0.0.0 \
+              --end-ip-address 0.0.0.0 \
+              --output none
+          fi
+
+      - name: Create or update the API Container App
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.AZURE_SQL_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+
+          if az containerapp show \
+            --name "$API_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            > /dev/null 2>&1
+          then
+            az containerapp registry set \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --server ghcr.io
+
+            az containerapp secret set \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --secrets "database-url=$DATABASE_URL"
+
+            az containerapp update \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --image "$API_IMAGE" \
+              --set-env-vars "DATABASE_URL=secretref:database-url" \
+              --cpu 0.25 \
+              --memory 0.5Gi \
+              --min-replicas 0 \
+              --max-replicas 1
+
+            az containerapp ingress enable \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --type external \
+              --target-port 8000 \
+              --transport auto
+          else
+            az containerapp create \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --environment "$CONTAINERAPPS_ENVIRONMENT" \
+              --image "$API_IMAGE" \
+              --registry-server ghcr.io \
+              --ingress external \
+              --target-port 8000 \
+              --transport auto \
+              --secrets "database-url=$DATABASE_URL" \
+              --env-vars "DATABASE_URL=secretref:database-url" \
+              --cpu 0.25 \
+              --memory 0.5Gi \
+              --min-replicas 0 \
+              --max-replicas 1 \
+              --tags project=FlexPay milestone=M4 team=8
+          fi
+
+      - name: Verify the API Container App
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          API_FQDN="$(
+            az containerapp show \
+              --name "$API_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query properties.configuration.ingress.fqdn \
+              --output tsv
+          )"
+
+          API_URL="https://$API_FQDN"
+
+          for attempt in $(seq 1 30); do
+            if curl \
+              --silent \
+              --show-error \
+              --fail \
+              "$API_URL/api/health" \
+              > /dev/null
+            then
+              echo "API is healthy at $API_URL"
+              echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+
+            echo "Waiting for API revision, attempt $attempt of 30..."
+            sleep 10
+          done
+
+          echo "API did not become healthy."
+          exit 1
+
+      - name: Create or update the frontend Container App
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          API_UPSTREAM="http://$API_APP"
+
+          if az containerapp show \
+            --name "$WEB_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            > /dev/null 2>&1
+          then
+            az containerapp registry set \
+              --name "$WEB_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --server ghcr.io
+
+            az containerapp update \
+              --name "$WEB_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --image "$WEB_IMAGE" \
+              --set-env-vars "API_UPSTREAM=$API_UPSTREAM" \
+              --cpu 0.25 \
+              --memory 0.5Gi \
+              --min-replicas 0 \
+              --max-replicas 1
+
+            az containerapp ingress enable \
+              --name "$WEB_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --type external \
+              --target-port 80 \
+              --transport auto
+          else
+            az containerapp create \
+              --name "$WEB_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --environment "$CONTAINERAPPS_ENVIRONMENT" \
+              --image "$WEB_IMAGE" \
+              --registry-server ghcr.io \
+              --ingress external \
+              --target-port 80 \
+              --transport auto \
+              --env-vars "API_UPSTREAM=$API_UPSTREAM" \
+              --cpu 0.25 \
+              --memory 0.5Gi \
+              --min-replicas 0 \
+              --max-replicas 1 \
+              --tags project=FlexPay milestone=M4 team=8
+          fi
+
+      - name: Verify the frontend and nginx-to-API route
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          WEB_FQDN="$(
+            az containerapp show \
+              --name "$WEB_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query properties.configuration.ingress.fqdn \
+              --output tsv
+          )"
+
+          WEB_URL="https://$WEB_FQDN"
+
+          for attempt in $(seq 1 30); do
+            if curl \
+              --silent \
+              --show-error \
+              --fail \
+              "$WEB_URL/" \
+              > /dev/null \
+              && curl \
+              --silent \
+              --show-error \
+              --fail \
+              "$WEB_URL/api/health" \
+              > /dev/null
+            then
+              echo "Frontend is healthy at $WEB_URL"
+              echo "WEB_URL=$WEB_URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+
+            echo "Waiting for frontend revision, attempt $attempt of 30..."
+            sleep 10
+          done
+
+          echo "Frontend or nginx API proxy did not become healthy."
+          exit 1
+
+      - name: Write deployment summary
+        shell: bash
+        run: |
+          {
+            echo "## FlexPay Azure deployment"
+            echo
+            echo "- Image commit: \`$IMAGE_SHA\`"
+            echo "- API: $API_URL"
+            echo "- Frontend: $WEB_URL"
+            echo "- Resource group: \`$RESOURCE_GROUP\`"
+            echo "- Container Apps environment: \`$CONTAINERAPPS_ENVIRONMENT\`"
+            echo "- Minimum replicas: \`0\`"
+            echo "- Maximum replicas: \`1\`"
+          } >> "$GITHUB_STEP_SUMMARY"
