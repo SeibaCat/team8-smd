@@ -334,6 +334,159 @@ jobs:
           echo "Frontend or nginx API proxy did not become healthy."
           exit 1
 
+      - name: Verify Employees to Plans to Payroll through the frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          EMPLOYEE_ID=""
+          PLAN_ID=""
+          PAYSLIP_ID=""
+
+          cleanup() {
+            set +e
+
+            if [[ -n "$PAYSLIP_ID" ]]; then
+              curl \
+                --silent \
+                --show-error \
+                --request DELETE \
+                "$WEB_URL/api/payroll/$PAYSLIP_ID" \
+                > /dev/null
+            fi
+
+            if [[ -n "$PLAN_ID" ]]; then
+              curl \
+                --silent \
+                --show-error \
+                --request DELETE \
+                "$WEB_URL/api/plans/$PLAN_ID" \
+                > /dev/null
+            fi
+
+            if [[ -n "$EMPLOYEE_ID" ]]; then
+              curl \
+                --silent \
+                --show-error \
+                --request DELETE \
+                "$WEB_URL/api/employees/$EMPLOYEE_ID" \
+                > /dev/null
+            fi
+          }
+
+          trap cleanup EXIT
+
+          post_json() {
+            local url="$1"
+            local payload="$2"
+
+            curl \
+              --silent \
+              --show-error \
+              --fail \
+              --retry 5 \
+              --retry-all-errors \
+              --retry-delay 5 \
+              --header "Content-Type: application/json" \
+              --data "$payload" \
+              "$url"
+          }
+
+          EMPLOYEE_NAME="M4 cloud smoke ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          EMPLOYEE_PAYLOAD="$(
+            python -c 'import json, sys; print(json.dumps({
+              "name": sys.argv[1],
+              "department": "M4 Test",
+              "gross_annual_salary": "30000.00",
+            }))' "$EMPLOYEE_NAME"
+          )"
+
+          EMPLOYEE_JSON="$(
+            post_json \
+              "$WEB_URL/api/employees/" \
+              "$EMPLOYEE_PAYLOAD"
+          )"
+
+          EMPLOYEE_ID="$(
+            python -c \
+              'import json, sys; print(json.load(sys.stdin)["id"])' \
+              <<< "$EMPLOYEE_JSON"
+          )"
+
+          PLAN_PAYLOAD="$(
+            python -c 'import json, sys; print(json.dumps({
+              "employee_id": int(sys.argv[1]),
+              "benefit": "meal",
+              "monthly_amount": "250.00",
+            }))' "$EMPLOYEE_ID"
+          )"
+
+          PLAN_JSON="$(
+            post_json \
+              "$WEB_URL/api/plans/" \
+              "$PLAN_PAYLOAD"
+          )"
+
+          PLAN_ID="$(
+            python -c \
+              'import json, sys; print(json.load(sys.stdin)["id"])' \
+              <<< "$PLAN_JSON"
+          )"
+
+          PAYROLL_PAYLOAD="$(
+            python -c 'import json, sys; print(json.dumps({
+              "employee_id": int(sys.argv[1]),
+              "month": "2099-12",
+            }))' "$EMPLOYEE_ID"
+          )"
+
+          PAYSLIP_JSON="$(
+            post_json \
+              "$WEB_URL/api/payroll/" \
+              "$PAYROLL_PAYLOAD"
+          )"
+
+          PAYSLIP_ID="$(
+            python -c \
+              'import json, sys; print(json.load(sys.stdin)["id"])' \
+              <<< "$PAYSLIP_JSON"
+          )"
+
+          export EMPLOYEE_ID
+          export PAYSLIP_JSON
+
+          python -c '
+          import json
+          import os
+
+          payslip = json.loads(os.environ["PAYSLIP_JSON"])
+
+          expected = {
+              "employee_id": int(os.environ["EMPLOYEE_ID"]),
+              "monthly_flexible_amount": "250.00",
+              "monthly_tax_free": "220.00",
+              "annual_tax_free": "2640.00",
+              "monthly_taxable_base": "2280.00",
+          }
+
+          actual = {
+              field: payslip[field]
+              for field in expected
+          }
+
+          if actual != expected:
+              raise SystemExit(
+                  "Unexpected cloud payroll result: "
+                  f"expected {expected}, received {actual}"
+              )
+
+          print(
+              "Cloud cross-module workflow passed: "
+              "Employees -> Benefit Plans -> Payroll"
+          )
+          '
+
       - name: Write deployment summary
         shell: bash
         run: |
